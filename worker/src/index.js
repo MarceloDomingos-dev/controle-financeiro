@@ -1,0 +1,123 @@
+// Servidorzinho do Controle Financeiro (Cloudflare Worker).
+// 1) Confere se quem chama é você: verifica o token de login do Firebase (assinatura do Google).
+// 2) Pede à Pluggy as transações da sua conta do Inter (conexão Meu Pluggy, só leitura).
+// O client_secret da Pluggy fica só aqui, como "secret" nas configurações do Worker.
+//
+// Variáveis (Settings → Variables): FIREBASE_PROJECT_ID, ALLOWED_EMAIL, ALLOWED_ORIGIN,
+//   PLUGGY_CLIENT_ID, PLUGGY_ITEM_ID. Secret: PLUGGY_CLIENT_SECRET.
+
+const PLUGGY = 'https://api.pluggy.ai';
+const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let keyCache = { keys: null, exp: 0 };
+let apiKeyCache = { key: null, exp: 0 };
+
+function cors(env) {
+  return {
+    'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
+  };
+}
+function json(body, status, env) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(env) } });
+}
+function b64u(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+async function googleKeys() {
+  if (keyCache.keys && Date.now() < keyCache.exp) return keyCache.keys;
+  const r = await fetch(GOOGLE_KEYS);
+  if (!r.ok) throw new Error('keys');
+  const m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+  keyCache = { keys: (await r.json()).keys, exp: Date.now() + (m ? +m[1] : 3600) * 1000 };
+  return keyCache.keys;
+}
+async function verifyFirebaseToken(token, env) {
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('token');
+  const dec = s => JSON.parse(new TextDecoder().decode(b64u(s)));
+  const header = dec(parts[0]), p = dec(parts[1]);
+  if (header.alg !== 'RS256') throw new Error('alg');
+  const jwk = (await googleKeys()).find(k => k.kid === header.kid);
+  if (!jwk) throw new Error('kid');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  if (!ok) throw new Error('signature');
+  const now = Math.floor(Date.now() / 1000), proj = env.FIREBASE_PROJECT_ID;
+  if (p.aud !== proj || p.iss !== 'https://securetoken.google.com/' + proj) throw new Error('project');
+  if (!(p.exp > now) || p.iat > now + 300 || !p.sub) throw new Error('expired');
+  if (env.ALLOWED_EMAIL && (p.email !== env.ALLOWED_EMAIL || p.email_verified !== true)) throw new Error('email');
+  return p;
+}
+async function pluggyApiKey(env) {
+  if (apiKeyCache.key && Date.now() < apiKeyCache.exp) return apiKeyCache.key;
+  const r = await fetch(PLUGGY + '/auth', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ clientId: env.PLUGGY_CLIENT_ID, clientSecret: env.PLUGGY_CLIENT_SECRET }),
+  });
+  if (!r.ok) throw new Error('Pluggy recusou as credenciais (' + r.status + ')');
+  apiKeyCache = { key: (await r.json()).apiKey, exp: Date.now() + 90 * 60 * 1000 };
+  return apiKeyCache.key;
+}
+async function pj(path, key) {
+  const r = await fetch(PLUGGY + path, { headers: { 'X-API-KEY': key, 'content-type': 'application/json' } });
+  if (!r.ok) throw new Error('Pluggy respondeu ' + r.status);
+  return r.json();
+}
+function localDate(iso) {
+  const s = String(iso || '');
+  if (/T00:00:00(\.000)?Z$/.test(s) || /^\d{4}-\d{2}-\d{2}$/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return isNaN(d) ? s.slice(0, 10) : d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+}
+function normalize(t) {
+  const out = t.type ? t.type === 'DEBIT' : +t.amount < 0;
+  const amt = Math.abs(+t.amount || 0);
+  const pd = t.paymentData || {};
+  const party = out ? pd.receiver && pd.receiver.name : pd.payer && pd.payer.name;
+  const raw = String(t.descriptionRaw || t.description || '').trim();
+  let hist = /aplica/i.test(raw) ? 'Aplicação' : /resgate/i.test(raw) ? 'Resgate' : /pix/i.test(raw) ? (out ? 'Pix enviado' : 'Pix recebido') : (out ? 'Saída' : 'Entrada');
+  let name = party || raw.replace(/^(pix\s+(enviado|recebido|transf\w*)|transfer[eê]ncia\s+(enviada|recebida)|pagamento\s+(de|efetuado))\s*[-:–]?\s*/i, '').trim() || raw;
+  return { h: 'p' + t.id, date: localDate(t.date), hist, name, v: out ? -amt : amt, raw };
+}
+async function sync(url, env) {
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : null;
+  const key = await pluggyApiKey(env);
+  const item = await pj('/items/' + env.PLUGGY_ITEM_ID, key);
+  const accs = (await pj('/accounts?itemId=' + env.PLUGGY_ITEM_ID, key)).results || [];
+  let bank = accs.filter(a => a.type === 'BANK' && a.subtype === 'CHECKING_ACCOUNT');
+  if (!bank.length) bank = accs.filter(a => a.type === 'BANK');
+  const txs = [];
+  for (const a of bank) {
+    let next = '?accountId=' + a.id + (from ? '&dateFrom=' + from : ''), pages = 0;
+    while (next && pages++ < 20) {
+      const page = await pj('/v2/transactions' + next, key);
+      for (const t of page.results || []) if (t.status !== 'PENDING') txs.push(normalize(t));
+      next = page.next || null;
+    }
+  }
+  return {
+    item: { status: item.status, lastUpdatedAt: item.lastUpdatedAt || item.updatedAt || null },
+    accounts: bank.map(a => ({ name: a.name, subtype: a.subtype, balance: a.balance })),
+    transactions: txs,
+  };
+}
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
+    if (url.pathname === '/' ) return json({ ok: true, service: 'financas-pluggy' }, 200, env);
+    if (url.pathname !== '/sync' || req.method !== 'GET') return json({ error: 'não encontrado' }, 404, env);
+    const auth = req.headers.get('Authorization') || '';
+    if (!auth.startsWith('Bearer ')) return json({ error: 'faça login no app' }, 401, env);
+    try { await verifyFirebaseToken(auth.slice(7), env); }
+    catch (e) { return json({ error: 'login inválido' }, 401, env); }
+    if (!env.PLUGGY_CLIENT_SECRET) return json({ error: 'o client_secret ainda não foi configurado no servidor' }, 500, env);
+    try { return json(await sync(url, env), 200, env); }
+    catch (e) { return json({ error: String(e.message || e) }, 502, env); }
+  },
+};

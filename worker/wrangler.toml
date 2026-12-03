@@ -1,0 +1,11 @@
+name = "financas-pluggy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Valores não secretos (também podem ficar em Settings → Variables no painel da Cloudflare)
+[vars]
+FIREBASE_PROJECT_ID = "controle-financeiro-446ce"
+ALLOWED_EMAIL = "mmarcelodomingoss@gmail.com"
+ALLOWED_ORIGIN = "https://marcelodomingos-dev.github.io"
+# PLUGGY_CLIENT_ID e PLUGGY_ITEM_ID: configurados no painel
+# PLUGGY_CLIENT_SECRET: SECRET, configurado só no painel (nunca no repositório)
