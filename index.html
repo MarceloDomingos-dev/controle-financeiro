@@ -760,7 +760,7 @@ function renderBankSheet(){
   const f=$('#sheet');if(!f||SH?.mode!=='bank')return;
   const top=impTop('Open Finance',`<button type="button" class="link b" data-bref${BSYNC?' disabled':''}>${BSYNC?'Buscando…':'Atualizar'}</button>`);
   if(!BANK){f.innerHTML=top+`<div class="card imp"><h2>${BSYNC?'Buscando no banco…':'Ainda não busquei no banco'}</h2><p class="mute">${BSYNC?'Isso leva alguns segundos.':'Toque em Atualizar.'}</p></div>`;return}
-  const it=BANK.item||{},st=bankState(),tk=keyOf(new Date()),c=calc(tk),ck=bankCheck(c),inv=BANK.investments,cards=BANK.cards||[];
+  const it=BANK.item||{},st=bankState(),tk=keyOf(new Date()),c=calc(tk),ck=bankCheck(c),inv=BANK.investments,cards=(BANK.cards||[]).filter(cd=>(+cd.limit||0)>0||Math.abs(+cd.balance||0)>.004);
   const seen=new Set(keys().flatMap(k=>S.docs[k].seen));
   let h=top+`<div class="bsum"><span class="bico">${BANKI}</span><small>${esc(bankName())} · saldo em conta</small><b>${money(bankBal())}</b><span class="mute small"><i class="dot ${st.k}"></i>${esc(st.t)}${it.lastUpdatedAt?' · banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):''}</span></div>`;
   if(st.d)h+=`<p class="bnote ${st.k}">${esc(st.d)}</p>`;
