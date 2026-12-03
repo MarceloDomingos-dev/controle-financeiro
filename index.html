@@ -639,13 +639,15 @@ async function flush(id){
   SAVING[id]=false;
   if(!failed&&!Object.keys(SAVING).some(k=>SAVING[k])&&!Object.keys(DIRTY).some(k=>DIRTY[k]))setSync('ok');
 }
+let offT=0;
 function onSnap(snap){
   const next={};
   for(const d of snap.docs)if(isKey(d.id)||d.id==='rules')next[d.id]=busy(d.id)&&S.docs[d.id]?S.docs[d.id]:(d.id==='rules'?normRules(d.data()):norm(d.data()));
   for(const id in S.docs)if(busy(id)&&!next[id])next[id]=S.docs[id];
   S.docs=next;
+  clearTimeout(offT);
   if(!snap.metadata.fromCache){S.loaded=true;clearTimeout(loadT);if(!S.ro&&!Object.keys(SAVING).some(k=>SAVING[k]))setSync('ok')}
-  else if(snap.docs.length){S.loaded=true;setSync('loading','Atualizando…')}
+  else if(snap.docs.length){S.loaded=true;setSync('loading','Atualizando…');offT=setTimeout(()=>setSync('local','Sem internet'),12000)}
   render();
 }
 
@@ -975,7 +977,8 @@ async function startFirebase(){
     DB={doc:p=>fs.doc(base+'/'+p),collection:p=>fs.collection(base+'/'+p)};S.store='db';S.loaded=false;S.docs={};setSync('loading');render();
     clearTimeout(loadT);loadT=setTimeout(()=>{if(!S.loaded)setSync('err','Não consegui carregar ainda')},10000);
     let first=true;
-    UNSUB=DB.collection('fin').onSnapshot(s=>{onSnap(s);if(first&&!s.metadata.fromCache){first=false;setTimeout(autoSync,800)}},e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='permission-denied'){S.ro=true;setSync('ro','Sem permissão')}else setSync('err');render()});
+    // includeMetadataChanges: avisa também quando o servidor só confirma o que já estava no aparelho
+    UNSUB=DB.collection('fin').onSnapshot({includeMetadataChanges:true},s=>{onSnap(s);if(first&&!s.metadata.fromCache){first=false;setTimeout(autoSync,800)}},e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='permission-denied'){S.ro=true;setSync('ro','Sem permissão')}else setSync('err');render()});
   });
 }
 function loginMsg(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user'?'Login cancelado.':c==='auth/unauthorized-domain'?'Este endereço ainda não foi autorizado no Firebase.':c==='auth/network-request-failed'?'Sem conexão com a internet.':'Não consegui entrar ('+(c||'erro')+').'}
