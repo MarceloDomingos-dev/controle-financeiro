@@ -10,5 +10,5 @@ window.FIN_CONFIG = {
     appId: "1:639811749883:web:84523e1ac989f54a5a6d5e"
   },
   allowedEmail: "mmarcelodomingoss@gmail.com",
-  worker: "" // endereço do servidorzinho da Cloudflare (preenchido depois do deploy)
+  worker: "https://controle-financeiro.mmarcelodomingoss.workers.dev" // servidorzinho da Cloudflare (Pluggy)
 };
