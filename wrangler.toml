@@ -1,0 +1,13 @@
+# Servidorzinho do Controle Financeiro (Cloudflare Worker), publicado pelo Workers Builds a cada push na main.
+name = "controle-financeiro"
+main = "worker/src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Valores NÃO secretos (identificadores). O PLUGGY_CLIENT_SECRET é um secret configurado só no painel da Cloudflare.
+[vars]
+FIREBASE_PROJECT_ID = "controle-financeiro-446ce"
+ALLOWED_EMAIL = "mmarcelodomingoss@gmail.com"
+ALLOWED_ORIGIN = "https://marcelodomingos-dev.github.io"
+PLUGGY_CLIENT_ID = "329fed73-8e0a-40da-b62b-451dd2d6c75d"
+PLUGGY_ITEM_ID = "79e40ccc-6163-4c14-a796-c80380b7724c"

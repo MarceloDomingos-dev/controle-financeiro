@@ -3,7 +3,7 @@
 // 2) Pede à Pluggy as transações da sua conta do Inter (conexão Meu Pluggy, só leitura).
 // O client_secret da Pluggy fica só aqui, como "secret" nas configurações do Worker.
 //
-// Variáveis (Settings → Variables): FIREBASE_PROJECT_ID, ALLOWED_EMAIL, ALLOWED_ORIGIN,
+// Variáveis (wrangler.toml na raiz): FIREBASE_PROJECT_ID, ALLOWED_EMAIL, ALLOWED_ORIGIN,
 //   PLUGGY_CLIENT_ID, PLUGGY_ITEM_ID. Secret: PLUGGY_CLIENT_SECRET.
 
 const PLUGGY = 'https://api.pluggy.ai';
