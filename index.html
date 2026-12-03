@@ -137,6 +137,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
   <button class="pend" id="pend" data-imp="pending" hidden></button>
   <div class="stack" id="homeBody" hidden>
     <div class="tiles" id="tiles"></div>
+    <button type="button" class="card bank" id="bank" data-bank hidden></button>
     <div class="sec"><h2>Resumo do mês</h2></div>
     <div class="group" id="resumo"></div>
     <div class="stack mob"><div class="sec"><h2>Últimos gastos</h2><button class="link" data-tab="gastos">Ver todos</button></div><div class="group" id="recent"></div></div>
@@ -169,6 +170,24 @@ button.it:active,.itm:active,button.row:active,.crow:active,.addrow:active{backg
 .step button{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--gt)}
 .step input{width:2.6em;border:0;background:none;text-align:end;font-size:17px;font-weight:600;min-height:44px;padding:0}.step .pc{font-size:17px;font-weight:600;padding-inline-end:6px}
 .badge{font-size:12.5px;padding:1px 7px;border-radius:6px;background:var(--fill);color:var(--mute);margin-inline-start:4px}
+.bank{display:grid;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}
+@media(hover:hover){.bank:hover{border-color:var(--dim)}}.bank:active{background:var(--fill)}
+.bank-h{display:flex;align-items:center;gap:12px}.bank-h .t b{display:flex;align-items:center;gap:6px}
+.bank .t small{display:flex;align-items:center;gap:6px}
+.bico{width:36px;height:36px;border-radius:10px;background:var(--gs);color:var(--gt);display:grid;place-items:center;flex:none}.bico svg{width:21px;height:21px}
+.ofb{font-size:11.5px;font-weight:600;color:var(--gt);background:var(--gs);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g);flex:none;margin-inline-end:5px;vertical-align:1px}.bank .dot{margin:0}.dot.warn{background:#ff9f0a}.dot.bad{background:#ff3b30}
+.bank-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bank-b>span>span{display:block;font-size:13px;color:var(--mute)}.bank-b b{display:block;font-size:clamp(19px,5.6vw,23px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.bank-c{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.bank-c svg{width:16px;height:16px}.bank-c.ok{color:var(--gt)}.bank-c.warn{color:var(--o)}
+.bsum{display:grid;justify-items:center;text-align:center;gap:3px;padding:4px 0 16px}.bsum b{font-size:36px;font-weight:700;letter-spacing:-.02em}.bsum small{color:var(--mute);font-size:14px}.bsum .bico{margin-bottom:4px}
+.bnote{margin:-6px 4px 14px;font-size:14px}.bnote.ok{color:var(--gt)}.bnote.warn{color:var(--o)}.bnote.bad{color:var(--r)}
+.arow.tot span{font-weight:700;color:var(--ink)!important}
+.bday{font-size:13px;color:var(--mute);font-weight:600;padding:10px 16px 0}
+.btx{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 16px;border:0;background:none;text-align:start;font:inherit;color:inherit}
+button.btx:active{background:var(--fill)}.btx .t b{font-size:15px}.bx{display:grid;justify-items:end;gap:2px}.btx .a{font-size:15px}.btx .a.in{color:var(--gt)}
+.tag{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}.tag.ok{color:var(--gt);background:var(--gs)}.tag.new{color:var(--o);background:#fff2e0}.tag.mu{color:var(--mute);background:var(--fill)}
+a.btn{text-decoration:none}
 </style>
 <section class="view" id="renda" aria-label="Renda">
   <div class="sec"><h2>Renda</h2><span class="mute nw" id="rSum"></span></div>
@@ -388,11 +407,11 @@ let DB=null,loadT=0,CUR=null;
 function norm(d){
   d=d&&typeof d==='object'?d:{};const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
   return{v:1,investPct:Number.isFinite(+d.investPct)?Math.max(0,Math.min(100,+d.investPct)):30,
-    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received})),
+    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{})})),
     bills:A(d.bills).map((b,n)=>{const parts=Math.max(1,Math.min(31,Math.round(+b.parts)||1)),pn=b.paidN!=null&&Number.isFinite(+b.paidN)?Math.round(+b.paidN):(b.paid?parts:0),paidN=Math.max(0,Math.min(parts,pn));
-      return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:+b.amount||0,day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts}}),
+      return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:+b.amount||0,day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0))}}),
     seen:Array.isArray(d.seen)?d.seen.filter(x=>typeof x==='string').slice(-4000):[],
-    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:CAT[e.cat]?e.cat:'outros',amount:+e.amount||0,t:+e.t||0}))};
+    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:CAT[e.cat]?e.cat:'outros',amount:+e.amount||0,t:+e.t||0,...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{})}))};
 }
 const EMPTY=norm({});
 function calc(k){
@@ -437,7 +456,7 @@ const dayTxt=(x,k,pre)=>x.day?(x.bd?`${pre} ${effDay(x,k)} (${x.day}º dia útil
 function ensure(k,how='copy'){
   if(S.docs[k])return S.docs[k];
   const p=prevKey(k),src=p&&S.docs[p],d=norm({investPct:src?src.investPct:30});
-  if(src&&how==='copy'){d.incomes=src.incomes.filter(i=>i.type!=='extra').map(i=>({...i,id:uid(),received:false}));d.bills=src.bills.map(b=>({...b,id:uid(),paidN:0,paid:false}))}
+  if(src&&how==='copy'){d.incomes=src.incomes.filter(i=>i.type!=='extra').map(({bk,...i})=>({...i,id:uid(),received:false}));d.bills=src.bills.map(b=>({...b,id:uid(),paidN:0,paid:false,man:0}))}
   S.docs[k]=d;return d;
 }
 function dayName(ds){
@@ -463,6 +482,7 @@ function renderHome(c){
   if(showSetup){const p=prevKey(S.month);
     setup.innerHTML=`<h2>${label(S.month)} ainda está vazio</h2><p class="mute">${p?`Posso montar o mês com a renda fixa e as contas de ${label(p)}. Os extras não entram, e tudo começa como não recebido e não pago.`:'Comece adicionando sua renda e suas contas fixas.'}</p><div class="acts">${p?`<button class="btn" data-act="copy">Copiar de ${label(p)}</button>`:''}<button class="btn alt" data-act="blank">Começar do zero</button></div>`;return}
   if(!S.loaded)return;
+  renderBankCard(c);
   const pd=$('#pend');pd.hidden=!PEND.length;if(PEND.length)pd.textContent=`${PEND.length} ${PEND.length===1?'lançamento novo do banco espera':'lançamentos novos do banco esperam'} você classificar`;
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
   const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
@@ -660,24 +680,120 @@ function parseCSV(text){
   return out.reverse();
 }
 const actLabel=a=>a.kind==='ignore'?'ignorar':a.kind==='bill'?`conta ${a.bill}`:a.kind==='income'?`renda ${a.income||'nova'}`:catOf(a.cat).n;
+// Já veio do banco (ou do CSV antigo)? Os lançamentos anotados à mão não têm esse vínculo.
+const linked=x=>!!x.bk||String(x.id).startsWith('inter-');
+const dDiff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
+// Gastos anotados à mão que podem ser este lançamento do banco: mesmo valor, data até 2 dias antes ou 3 depois.
+function manualMatches(t,cat){
+  if(t.v>=0)return[];const amt=Math.abs(t.v),k=t.date.slice(0,7),out=[];
+  for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;
+    for(const e of d.expenses){if(linked(e)||Math.abs(e.amount-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(cat&&e.cat!==cat)continue;out.push({k:mk,e,dd})}}
+  return out.sort((a,b)=>Math.abs(a.dd)-Math.abs(b.dd));
+}
 function applyTx(t,a){
   const k=t.date.slice(0,7),d=ensure(k),amt=Math.abs(t.v),day=+t.date.slice(8),fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);
-  if(a.kind==='expense')d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.name).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now()});
+  if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){e.bk=t.h;if(a.k!==k)save(a.k)}}
+  else if(a.kind==='expense'){const m=manualMatches(t,CAT[a.cat]?a.cat:null)[0];
+    if(m){m.e.bk=t.h;if(m.k!==k)save(m.k)}
+    else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.name).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h})}
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
-    if(b){b.paidN=Math.min(b.parts,b.paidN+1);b.paid=b.paidN>=b.parts}else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true})}
-  else if(a.kind==='income'){const i=d.incomes.find(x=>normS(x.name)===normS(a.income)&&!x.received);
-    if(i){i.received=true;i.amount=amt}else d.incomes.push({id:uid(),name:(a.income||t.name).slice(0,60),type:TYPES[a.type]?a.type:'outro',amount:amt,day,bd:false,received:true})}
+    if(b){if(b.man>0)b.man--;else{b.paidN=Math.min(b.parts,b.paidN+1);b.paid=b.paidN>=b.parts}}
+    else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0})}
+  else if(a.kind==='income'){const nm=x=>normS(x.name)===normS(a.income),i=d.incomes.find(x=>nm(x)&&!x.received)||d.incomes.find(x=>nm(x)&&x.received&&!linked(x));
+    if(i){i.received=true;i.amount=amt;i.bk=t.h}else d.incomes.push({id:uid(),name:(a.income||t.name).slice(0,60),type:TYPES[a.type]?a.type:'outro',amount:amt,day,bd:false,received:true,bk:t.h})}
   return k;
 }
-let IMP=null,PEND=[];
+let IMP=null,PEND=[],BSYNC=false,BANK=null;
+try{const b=JSON.parse(localStorage.getItem('fin:bank')||'null');if(b&&typeof b==='object'&&Array.isArray(b.txs))BANK=b}catch(e){}
 function openPending(){if(!PEND.length)return;SH={mode:'import'};IMP={stage:'q',source:'bank',queue:PEND.slice(),i:0,auto:0,done:0,skip:0,sel:null};PEND=[];renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
-async function autoSync(){
-  if(!hasBank()||S.ro)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(Date.now()-ls<4*3600e3)return;
-  try{const{all}=await fetchBank(),imp=buildImport(all,'bank'),touched=new Set(),q=[];
-    for(const t of imp.fresh){if(!imp.months[t.date.slice(0,7)].on)continue;const r=ruleFor(t);if(r)touched.add(applyTx(t,r));else q.push(t)}
-    touched.forEach(k=>save(k));PEND=q;render();
-    const n=imp.fresh.length-q.length;if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
-  }catch(e){}
+async function autoSync(force){
+  if(!hasBank()||S.ro||BSYNC)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(!force&&BANK&&Date.now()-ls<4*3600e3)return;
+  BSYNC=true;if(SH?.mode==='bank')renderBankSheet();
+  try{const{all}=await fetchBank(),imp=buildImport(all,'bank'),touched=new Set(),q=[];let n=0;
+    for(const t of imp.fresh){if(!imp.months[t.date.slice(0,7)].on)continue;const r=ruleFor(t);if(r){touched.add(applyTx(t,r));n++}else q.push(t)}
+    touched.forEach(k=>save(k));PEND=q;if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
+    else if(force)toast(q.length?`${q.length} ${q.length===1?'lançamento novo':'lançamentos novos'} para classificar`:'Nada novo no banco desde a última busca do Pluggy');
+  }catch(e){if(force)toast('Não consegui falar com o banco agora')}
+  finally{BSYNC=false;render();if(SH?.mode==='bank')renderBankSheet()}
+}
+// ---- Open Finance: cartão no início e folha com saldo, extrato e conexão ----
+const BANKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7"/><path d="M3.5 20h17"/></svg>';
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function whenTxt(iso){const d=new Date(iso);if(!iso||isNaN(d))return'';const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);
+  const diff=Math.round((t-x)/864e5),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  return diff===0?`hoje, ${hm}`:diff===1?`ontem, ${hm}`:diff===-1?`amanhã, ${hm}`:`${d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}, ${hm}`}
+const bankName=()=>{const a=(BANK?.accounts||[])[0];return a&&a.name?niceName(a.name):'Seu banco'};
+const bankBal=()=>(BANK?.accounts||[]).reduce((s,a)=>s+(+a.balance||0),0);
+const bankInv=()=>(BANK?.investments||[]).reduce((s,i)=>s+(+i.balance||0),0);
+function bankState(){
+  const it=BANK?.item||{},st=it.status,cx=it.consentExpiresAt?Date.parse(it.consentExpiresAt):NaN,days=Number.isFinite(cx)?Math.ceil((cx-Date.now())/864e5):null;
+  if(st==='LOGIN_ERROR')return{k:'bad',t:'A autorização do banco expirou',d:'Renove no painel da Pluggy (Aplicações → Demo → Conectar conta → MeuPluggy) para voltar a puxar o extrato.'};
+  if(st==='WAITING_USER_INPUT')return{k:'warn',t:'O Meu Pluggy pede uma ação sua',d:'Abra o Meu Pluggy e conclua o que ele pedir.'};
+  if(st==='OUTDATED')return{k:'warn',t:'O banco não respondeu na última busca',d:'O Pluggy tenta de novo sozinho. O saldo pode estar desatualizado.'};
+  if(days!=null&&days<=30)return{k:'warn',t:days<=0?'A autorização vence hoje':`A autorização vence em ${days} ${days===1?'dia':'dias'}`,d:'Renove no painel da Pluggy (Aplicações → Demo → Conectar conta → MeuPluggy) para não parar de puxar o extrato.'};
+  if(st==='UPDATING')return{k:'ok',t:'Atualizando no banco agora',d:''};
+  return{k:'ok',t:'Conectado',d:''};
+}
+function nextBankTxt(){const it=BANK?.item||{},n=it.nextAutoSyncAt?Date.parse(it.nextAutoSyncAt):it.lastUpdatedAt?Date.parse(it.lastUpdatedAt)+864e5:NaN;
+  if(!Number.isFinite(n))return'';return n<Date.now()?'a qualquer momento':'por volta de '+whenTxt(new Date(n).toISOString())}
+// Confere o saldo do banco com o "disponível" do app (só no mês atual).
+function bankCheck(c){
+  if(!BANK||!(BANK.accounts||[]).length||c.phase!=='now'||!S.docs[c.k])return null;
+  const bal=bankBal(),pInc=c.inc.filter(i=>!i.received).reduce((s,i)=>s+i.amount,0);
+  const pBill=c.bills.filter(b=>!b.outside).reduce((s,b)=>s+b.amount*(b.track?1-b.paidN/b.parts:1),0);
+  const man=c.ex.filter(e=>!linked(e)).reduce((s,e)=>s+e.amount,0)+c.bills.filter(b=>!b.outside&&b.track&&b.man>0).reduce((s,b)=>s+b.amount*b.man/b.parts,0);
+  const byBank=bal+pInc-pBill-c.inv-man,diff=byBank-c.disp;
+  return{bal,pInc,pBill,inv:c.inv,man,byBank,diff,ok:Math.abs(diff)<0.5};
+}
+const diffMsg=ck=>ck.diff<0
+  ?`O banco tem ${money(-ck.diff)} a menos do que o app espera. Pode ser um gasto que falta lançar${PEND.length?` (há ${PEND.length} do banco esperando você classificar)`:''} ou dinheiro que foi para uma caixinha.`
+  :`O banco tem ${money(ck.diff)} a mais do que o app espera. Pode ser uma entrada que falta lançar ou uma conta marcada como paga que ainda não saiu do banco.`;
+function renderBankCard(c){
+  const el=$('#bank');if(!el)return;const on=hasBank()&&S.loaded;el.hidden=!on;if(!on)return;
+  if(!BANK){el.innerHTML=`<span class="bank-h"><span class="bico">${BANKI}</span><span class="t"><b>Open Finance</b><small>${BSYNC?'Buscando no banco…':'Toque para ver o saldo do banco'}</small></span>${CHEV}</span>`;return}
+  const st=bankState(),it=BANK.item||{},ck=bankCheck(c),inv=bankInv();
+  el.innerHTML=`<span class="bank-h"><span class="bico">${BANKI}</span><span class="t"><b>${esc(bankName())}<span class="ofb">Open Finance</span></b><small><i class="dot ${st.k}"></i>${st.k==='ok'&&st.t==='Conectado'?(it.lastUpdatedAt?'Banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):'Conectado'):esc(st.t)}</small></span>${CHEV}</span>
+  <span class="bank-b"><span><span>Saldo em conta</span><b>${money(bankBal())}</b></span>${inv>0?`<span><span>Caixinhas</span><b>${money(inv)}</b></span>`:''}</span>
+  ${ck?`<span class="bank-c ${ck.ok?'ok':'warn'}">${ck.ok?CHECK+'Bate com o app':`Diferença de ${money(Math.abs(ck.diff))} com o app`}</span>`:''}`;
+}
+function renderBankSheet(){
+  const f=$('#sheet');if(!f||SH?.mode!=='bank')return;
+  const top=impTop('Open Finance',`<button type="button" class="link b" data-bref${BSYNC?' disabled':''}>${BSYNC?'Buscando…':'Atualizar'}</button>`);
+  if(!BANK){f.innerHTML=top+`<div class="card imp"><h2>${BSYNC?'Buscando no banco…':'Ainda não busquei no banco'}</h2><p class="mute">${BSYNC?'Isso leva alguns segundos.':'Toque em Atualizar.'}</p></div>`;return}
+  const it=BANK.item||{},st=bankState(),tk=keyOf(new Date()),c=calc(tk),ck=bankCheck(c),inv=BANK.investments,cards=BANK.cards||[];
+  const seen=new Set(keys().flatMap(k=>S.docs[k].seen));
+  let h=top+`<div class="bsum"><span class="bico">${BANKI}</span><small>${esc(bankName())} · saldo em conta</small><b>${money(bankBal())}</b><span class="mute small"><i class="dot ${st.k}"></i>${esc(st.t)}${it.lastUpdatedAt?' · banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):''}</span></div>`;
+  if(st.d)h+=`<p class="bnote ${st.k}">${esc(st.d)}</p>`;
+  const rows=[];
+  for(const a of BANK.accounts||[])rows.push([a.subtype==='SAVINGS_ACCOUNT'?'Poupança':'Conta corrente',money(+a.balance||0)]);
+  for(const i of inv||[])rows.push([niceName(i.name||'Investimento'),money(+i.balance||0)]);
+  for(const cd of cards){rows.push([`Cartão ${niceName(cd.name||'')}: fatura atual`,money(Math.abs(+cd.balance||0))]);if(cd.available!=null)rows.push(['Limite disponível',money(+cd.available)])}
+  h+=`<p class="qlab">No banco agora</p><div class="fg">${rows.map(r=>`<div class="arow"><span>${esc(r[0])}</span><span>${r[1]}</span></div>`).join('')}${inv===null?'<div class="arow"><span>Caixinhas</span><span>o banco não compartilhou</span></div>':''}</div>`;
+  if(ck){const L=[['Saldo no banco',money(ck.bal)],['+ Rendas que ainda vão cair',money(ck.pInc)],['− Contas que faltam pagar',money(ck.pBill)]];
+    if(ck.inv>0)L.push(['− Investimento do mês',money(ck.inv)]);
+    if(ck.man>.004)L.push(['− Anotados à mão, sem par no banco',money(ck.man)]);
+    L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp)]);
+    h+=`<p class="qlab">Conferência com o app</p><div class="fg">${L.map((r,i)=>`<div class="arow${i>=L.length-2?' tot':''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div><p class="bnote ${ck.ok?'ok':'warn'}">${ck.ok?'Bate certinho: o que está no banco e o que está no app contam a mesma história.':esc(diffMsg(ck))}</p>`}
+  const txs=(BANK.txs||[]).slice().reverse().filter(t=>t.date>=addMonth(tk,-1)+'-01').slice(0,60);
+  if(txs.length){let last='';h+=`<p class="qlab">Extrato do banco</p><div class="fg">`;
+    for(const t of txs){if(t.date!==last){last=t.date;h+=`<div class="bday">${esc(dayName(t.date))}</div>`}
+      const isIn=t.v>0,caix=/aplica|resgate/i.test(t.hist),isSeen=seen.has(t.h)||seen.has(fpOf(t)),tracked=!!S.docs[t.date.slice(0,7)],nw=!isSeen&&tracked;
+      const tag=isSeen?(caix?'<span class="tag mu">Caixinha</span>':'<span class="tag ok">No app</span>'):tracked?'<span class="tag new">Novo</span>':'<span class="tag mu">Fora do app</span>';
+      h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.name)}</b><small>${esc(t.hist)}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
+    h+=`</div>`}
+  const cx=it.consentExpiresAt?new Date(it.consentExpiresAt):null;
+  const C=[['Situação',st.t],['O Pluggy buscou no banco',it.lastUpdatedAt?whenTxt(it.lastUpdatedAt):'—'],['Próxima busca',nextBankTxt()||'—'],['Autorização vale até',cx&&!isNaN(cx)?cx.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}):'—'],['O site conferiu o Pluggy',whenTxt(new Date(BANK.at).toISOString())]];
+  h+=`<p class="qlab">Conexão</p><div class="fg">${C.map(r=>`<div class="arow"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}</div>
+  <p class="mute small" style="margin:0 4px 14px">Só leitura: pelo Open Finance o app vê o saldo e o extrato, mas não consegue mover dinheiro. O Meu Pluggy busca no banco uma vez por dia, então um Pix aparece aqui no dia seguinte. Se quiser ver antes, anote à mão: quando o banco trouxer, o app junta os dois e não conta em dobro.</p>
+  <a class="btn alt wide" href="https://meu.pluggy.ai" target="_blank" rel="noopener">Abrir o Meu Pluggy</a>`;
+  f.innerHTML=h;
+}
+function openBank(){if(!S.loaded){toast('Carregando seus dados…');return}SH={mode:'bank'};IMP=null;renderBankSheet();$('#scrim').hidden=false;lockBody();fitScrim();$('#sheet').scrollTop=0;if(!BANK&&!BSYNC)autoSync(true)}
+function openBankNew(h){
+  if(S.ro){toast('Somente leitura.');return}const seen=new Set(keys().flatMap(k=>S.docs[k].seen));
+  let list=(BANK?.txs||[]).filter(t=>!(seen.has(t.h)||seen.has(fpOf(t)))&&S.docs[t.date.slice(0,7)]);if(!list.length)return;
+  const i=Math.max(0,list.findIndex(t=>t.h===h));list=[list[i],...list.filter((_,j)=>j!==i)];PEND=[];
+  SH={mode:'import'};IMP={stage:'q',source:'bank',queue:list,i:0,auto:0,done:0,skip:0,sel:null};renderImport();$('#sheet').scrollTop=0;
 }
 function openImport(){if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
   SH={mode:'import'};IMP=null;renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
@@ -685,7 +801,7 @@ function impTop(title,right){return`<div class="grab"></div><div class="sh-top">
 function renderImport(){
   const f=$('#sheet');if(!f||!SH||SH.mode!=='import')return;
   if(!IMP&&hasBank()){const ls=+(localStorage.getItem('fin:lastSync')||0);
-    f.innerHTML=impTop('Importar')+`<div class="card imp"><p><b>Puxar do banco</b><br><span class="mute small">Inter via Open Finance (Meu Pluggy), só leitura${ls?` · última vez ${new Date(ls).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:''}</span></p><button type="button" class="btn wide" data-imp="bank">Atualizar pelo banco</button></div><div class="card imp"><p><b>Ou importar arquivo</b><br><span class="mute small">Use se o banco estiver fora do ar</span></p><label class="btn alt wide" for="csvIn">Escolher arquivo CSV</label><input type="file" id="csvIn" accept=".csv,text/csv,text/plain,text/comma-separated-values" hidden></div><p class="err" id="ferr" aria-live="polite"></p>`;return}
+    f.innerHTML=impTop('Importar')+`<div class="card imp"><p><b>Puxar do banco</b><br><span class="mute small">Inter via Open Finance (Meu Pluggy), só leitura${BANK?.item?.lastUpdatedAt?` · o Pluggy buscou no banco ${esc(whenTxt(BANK.item.lastUpdatedAt))} e busca de novo a cada 24 h`:''}</span></p><button type="button" class="btn wide" data-imp="bank">Atualizar pelo banco</button></div><div class="card imp"><p><b>Ou importar arquivo</b><br><span class="mute small">Use se o banco estiver fora do ar</span></p><label class="btn alt wide" for="csvIn">Escolher arquivo CSV</label><input type="file" id="csvIn" accept=".csv,text/csv,text/plain,text/comma-separated-values" hidden></div><p class="err" id="ferr" aria-live="polite"></p>`;return}
   if(IMP&&IMP.stage==='loading'){f.innerHTML=impTop('Importar')+`<div class="card imp"><h2>Buscando no banco…</h2><p class="mute">Isso leva alguns segundos.</p></div>`;return}
   if(IMP&&IMP.stage==='bankerr'){f.innerHTML=impTop('Importar')+`<div class="card imp"><h2>Não consegui falar com o banco</h2><p class="mute">Motivo: ${esc(IMP.msg)}. Você pode importar o extrato em CSV agora, e eu tento o banco de novo depois.</p><label class="btn wide" for="csvIn">Importar arquivo CSV</label><input type="file" id="csvIn" accept=".csv,text/csv,text/plain,text/comma-separated-values" hidden><button type="button" class="btn alt wide" data-imp="bank">Tentar o banco de novo</button></div><p class="err" id="ferr" aria-live="polite"></p>`;return}
   if(!IMP){f.innerHTML=impTop('Importar extrato')+`<div class="card imp"><p>No app do Inter: <b>Extrato → escolha o período → Exportar → CSV</b>. Depois escolha o arquivo aqui.</p><label class="btn wide" for="csvIn">Escolher arquivo CSV</label><input type="file" id="csvIn" accept=".csv,text/csv,text/plain,text/comma-separated-values" hidden><p class="mute small">O arquivo é lido só neste aparelho. O app não acessa sua conta do banco.</p></div><p class="err" id="ferr" aria-live="polite"></p>`;return}
@@ -693,7 +809,7 @@ function renderImport(){
     const on=t=>IMP.months[t.date.slice(0,7)].on,sel=IMP.fresh.filter(on),auto=sel.filter(t=>ruleFor(t)),ask=sel.length-auto.length;
     const mk=Object.keys(IMP.months).sort().reverse().map(k=>{const m=IMP.months[k];return`<label class="mrow"><span><b>${label(k)}</b><small>${m.n} ${m.n===1?'novo':'novos'}${m.dup?` · ${m.dup} já importados`:''}${S.docs[k]?'':' · mês ainda não existe no app'}</small></span><input class="sw" type="checkbox" data-mk="${k}"${m.on?' checked':''}${m.n?'':' disabled'}></label>`}).join('');
     if(!IMP.all.length){f.innerHTML=impTop('Importar')+`<div class="card imp"><h2>Nada novo</h2><p class="mute">O banco não trouxe lançamentos no período.</p><button type="button" class="btn wide" data-close>Fechar</button></div>`;return}
-    f.innerHTML=impTop(IMP.source==='bank'?'Do banco':'Importar extrato')+`<p class="mute small" style="text-align:center;margin:0 0 12px">${shortDate(IMP.from)} a ${shortDate(IMP.to)} · ${IMP.all.length} lançamentos ${IMP.source==='bank'?'no banco':'no arquivo'}${IMP.item&&IMP.item.lastUpdatedAt?` · banco atualizado ${esc(new Date(IMP.item.lastUpdatedAt).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}`:''}</p>
+    f.innerHTML=impTop(IMP.source==='bank'?'Do banco':'Importar extrato')+`<p class="mute small" style="text-align:center;margin:0 0 12px">${shortDate(IMP.from)} a ${shortDate(IMP.to)} · ${IMP.all.length} lançamentos ${IMP.source==='bank'?'no banco':'no arquivo'}${IMP.item&&IMP.item.lastUpdatedAt?` · o Pluggy buscou no banco ${esc(whenTxt(IMP.item.lastUpdatedAt))}`:''}</p>
     <div class="fg">${mk}</div>
     <div class="kpis"><div><b>${auto.length}</b><span>reconhecidos</span></div><div><b>${ask}</b><span>para perguntar</span></div><div><b>${IMP.dup}</b><span>repetidos</span></div></div>
     ${auto.length?`<p class="qlab">Vou lançar sozinho</p><div class="fg">${auto.slice(0,8).map(t=>`<div class="arow"><span>${t.v<0?'−':'+'} ${money(Math.abs(t.v))} · ${esc(t.name)}</span><span>${esc(actLabel(ruleFor(t)))}</span></div>`).join('')}${auto.length>8?`<div class="arow"><span>e mais ${auto.length-8}</span><span></span></div>`:''}</div>`:''}
@@ -703,16 +819,17 @@ function renderImport(){
     const out=t.v<0,k=t.date.slice(0,7),d=S.docs[k]||EMPTY,sel=IMP.sel||{};
     let h=impTop(`${IMP.i+1} de ${IMP.queue.length}`,'<button class="link b" type="submit">Salvar</button>')+`<div class="qhead"><span class="qv ${out?'out':'in'}">${out?'−':'+'} ${money(Math.abs(t.v))}</span><b>${esc(t.name)}</b><small>${esc(t.hist)} · ${esc(dayName(t.date))}</small></div>
     <div class="fg">${field('q-desc','Descrição','<input id="q-desc" name="desc" type="text" maxlength="80">')}</div>`;
-    if(out){const bl=d.bills.filter(b=>b.track&&!b.paid);
-      h+=`<p class="qlab">É um gasto do dia a dia?</p><div class="cats">${CATS.map(x=>`<button type="button" class="cat${sel.kind==='expense'&&sel.cat===x.id?' on':''}" data-qk="expense" data-qv="${x.id}">${ico(x)}<span>${x.n}</span></button>`).join('')}</div>`;
-      if(bl.length)h+=`<p class="qlab">Ou é o pagamento de uma conta fixa?</p><div class="qchips">${bl.map(b=>`<button type="button" class="chip" data-qk="bill" data-qv="${esc(b.name)}" aria-pressed="${sel.kind==='bill'&&sel.bill===b.name}">${esc(b.name)}${b.parts>1?` · ${b.paidN}/${b.parts}`:''}</button>`).join('')}</div>`}
-    else{const il=d.incomes.filter(i=>!i.received);
-      h+=`<p class="qlab">Que renda é essa?</p><div class="qchips">${il.map(i=>`<button type="button" class="chip" data-qk="income" data-qv="${esc(i.name)}" aria-pressed="${sel.kind==='income'&&sel.income===i.name}">${esc(i.name)} · ${money(i.amount)}</button>`).join('')}<button type="button" class="chip" data-qk="newincome" aria-pressed="${sel.kind==='newincome'}">Nova renda</button></div>`;
+    if(out){const bl=d.bills.filter(b=>b.track&&(!b.paid||b.man>0)),mm=manualMatches(t).slice(0,3);
+      if(mm.length)h+=`<p class="qlab">Você já anotou esse gasto?</p><div class="qchips">${mm.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="link" data-qv="${esc(v)}" aria-pressed="${sel.kind==='link'&&sel.link===v}">É este: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
+      h+=`<p class="qlab">${mm.length?'Ou é um gasto novo do dia a dia?':'É um gasto do dia a dia?'}</p><div class="cats">${CATS.map(x=>`<button type="button" class="cat${sel.kind==='expense'&&sel.cat===x.id?' on':''}" data-qk="expense" data-qv="${x.id}">${ico(x)}<span>${x.n}</span></button>`).join('')}</div>`;
+      if(bl.length)h+=`<p class="qlab">Ou é o pagamento de uma conta fixa?</p><div class="qchips">${bl.map(b=>`<button type="button" class="chip" data-qk="bill" data-qv="${esc(b.name)}" aria-pressed="${sel.kind==='bill'&&sel.bill===b.name}">${esc(b.name)}${b.parts>1?` · ${b.paidN}/${b.parts}`:''}${b.man>0?' · marcada à mão':''}</button>`).join('')}</div>`}
+    else{const il=d.incomes.filter(i=>!i.received||!linked(i));
+      h+=`<p class="qlab">Que renda é essa?</p><div class="qchips">${il.map(i=>`<button type="button" class="chip" data-qk="income" data-qv="${esc(i.name)}" aria-pressed="${sel.kind==='income'&&sel.income===i.name}">${esc(i.name)} · ${i.received?'já marcada':money(i.amount)}</button>`).join('')}<button type="button" class="chip" data-qk="newincome" aria-pressed="${sel.kind==='newincome'}">Nova renda</button></div>`;
       if(sel.kind==='newincome')h+=`<div class="seg">${Object.entries(TYPES).map(([v,n])=>`<label><input type="radio" name="qtype" value="${v}"${(sel.type||'extra')===v?' checked':''}>${n}</label>`).join('')}</div>`}
     h+=`<div class="qchips"><button type="button" class="chip" data-qk="ignore" aria-pressed="${sel.kind==='ignore'}">Ignorar: movimentação entre minhas contas</button></div>
-    ${isGeneric(t)?'<p class="mute small" style="margin:0 4px 14px">O banco não informou para quem foi, então não dá para lembrar esse.</p>':`<div class="fg">${swField('q-rem','Lembrar da próxima vez',`Quando aparecer "${esc(t.name)}" de novo`,'remember')}</div>`}
+    ${sel.kind==='link'?'':isGeneric(t)?'<p class="mute small" style="margin:0 4px 14px">O banco não informou para quem foi, então não dá para lembrar esse.</p>':`<div class="fg">${swField('q-rem','Lembrar da próxima vez',`Quando aparecer "${esc(t.name)}" de novo`,'remember')}</div>`}
     <p class="err" id="ferr" aria-live="polite"></p><button type="button" class="btn alt wide" data-imp="skip">Pular por agora</button>`;
-    f.innerHTML=h;const E=f.elements;E.desc.value=IMP.desc??t.name;if(E.remember)E.remember.checked=IMP.rem??true;else IMP.rem=false;return}
+    f.innerHTML=h;const E=f.elements;E.desc.value=IMP.desc??t.name;if(E.remember)E.remember.checked=IMP.rem??true;else if(isGeneric(t))IMP.rem=false;return}
   const n=IMP.auto+IMP.done;
   f.innerHTML=impTop('Pronto')+`<div class="card imp"><h2>${n} ${n===1?'lançamento importado':'lançamentos importados'}</h2><p class="mute">${IMP.auto} reconhecidos sozinhos e ${IMP.done} classificados por você.${IMP.skip?` ${IMP.skip} ${IMP.skip===1?'ficou':'ficaram'} para depois: na próxima importação eu pergunto de novo.`:''}</p><button type="button" class="btn wide" data-close>Ver meus gastos</button></div>`;
 }
@@ -737,6 +854,9 @@ async function fetchBank(){
     const all=(Array.isArray(j.transactions)?j.transactions:[]).filter(t=>t&&typeof t.h==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&Number.isFinite(+t.v)&&+t.v!==0)
       .map(t=>({h:String(t.h),date:t.date,hist:String(t.hist||''),name:niceName(t.name),v:Math.round(+t.v*100)/100})).sort((a,b)=>a.date.localeCompare(b.date));
     try{localStorage.setItem('fin:lastSync',String(Date.now()))}catch(e){}
+    const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
+    BANK={at:Date.now(),item:j.item&&typeof j.item==='object'?j.item:null,accounts:A(j.accounts),cards:A(j.cards),investments:Array.isArray(j.investments)?A(j.investments):null,txs:all.slice(-160)};
+    try{localStorage.setItem('fin:bank',JSON.stringify(BANK))}catch(e){}
     return{all,item:j.item||null};
   }finally{clearTimeout(tm)}
 }
@@ -751,14 +871,14 @@ function impGo(){
   touched.forEach(k=>save(k));IMP.stage='q';IMP.i=0;IMP.sel=null;IMP.desc=null;IMP.rem=null;render();renderImport();
 }
 function qKeep(){const E=$('#sheet').elements;if(E.desc)IMP.desc=E.desc.value;if(E.remember)IMP.rem=E.remember.checked;const ty=E.qtype?.value;if(ty&&IMP.sel)IMP.sel.type=ty}
-function qPick(kind,v){qKeep();const s={kind};if(kind==='expense')s.cat=v;if(kind==='bill')s.bill=v;if(kind==='income')s.income=v;if(kind==='newincome')s.type=IMP.sel?.type||'extra';IMP.sel=s;renderImport()}
+function qPick(kind,v){qKeep();const s={kind};if(kind==='expense')s.cat=v;if(kind==='bill')s.bill=v;if(kind==='link')s.link=v;if(kind==='income')s.income=v;if(kind==='newincome')s.type=IMP.sel?.type||'extra';IMP.sel=s;renderImport()}
 function qNext(skipped){if(skipped)IMP.skip++;else IMP.done++;IMP.i++;IMP.sel=null;IMP.desc=null;IMP.rem=null;renderImport();$('#sheet').scrollTop=0}
 function qSave(){
   qKeep();const t=IMP.queue[IMP.i],s=IMP.sel;if(!t)return;if(!s){$('#ferr').textContent='Escolha o que é esse lançamento.';return}
   const desc=(IMP.desc||'').trim()||t.name;let a;
   if(s.kind==='expense')a={kind:'expense',cat:s.cat,desc};else if(s.kind==='bill')a={kind:'bill',bill:s.bill};else if(s.kind==='income')a={kind:'income',income:s.income};
-  else if(s.kind==='newincome')a={kind:'income',income:desc,type:s.type||'extra'};else a={kind:'ignore'};
-  save(applyTx(t,a));if(IMP.rem!==false)learn(t,a);render();qNext(false);
+  else if(s.kind==='newincome')a={kind:'income',income:desc,type:s.type||'extra'};else if(s.kind==='link'){const[lk,...li]=String(s.link).split('|');a={kind:'link',k:lk,id:li.join('|')}}else a={kind:'ignore'};
+  save(applyTx(t,a));if(IMP.rem!==false&&a.kind!=='link')learn(t,a);render();qNext(false);
 }
 
 let SH=null;
@@ -796,25 +916,25 @@ const VV=window.visualViewport;
 function fitScrim(){const sc=$('#scrim');if(!VV||sc.hidden)return;sc.style.top=VV.offsetTop+'px';sc.style.height=VV.height+'px'}
 if(VV){VV.addEventListener('resize',fitScrim);VV.addEventListener('scroll',fitScrim)}
 function submitSheet(ev){
-  ev.preventDefault();if(!SH)return;if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
+  ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
   const E=ev.target.elements,err=$('#ferr'),amount=num(E.amount.value);
   if(!(amount>0)){err.textContent='Digite um valor maior que zero.';E.amount.focus();return}
   if(SH.mode==='expense'){
     const date=/^\d{4}-\d{2}-\d{2}$/.test(E.date.value)?E.date.value:todayStr(),tk=date.slice(0,7);
     const old=SH.id?S.docs[SH.k].expenses.find(x=>x.id===SH.id):null;
-    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now()};
+    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now(),...(old?.bk?{bk:old.bk}:{})};
     if(old&&tk!==SH.k){const a=S.docs[SH.k].expenses;a.splice(a.indexOf(old),1);save(SH.k)}
     const d=ensure(tk),i=d.expenses.findIndex(x=>x.id===item.id);if(i>=0)d.expenses[i]=item;else d.expenses.push(item);save(tk);
     if(tk!==S.month)toast(`Gasto salvo em ${label(tk)}`);
   }else{
     const name=E.name.value.trim().slice(0,60);if(!name){err.textContent='Dê um nome.';E.name.focus();return}
     const day=Math.round(+E.day.value);const dd=day>=1&&day<=31?day:null,bd=!!dd&&E.bd.checked;
-    const d=ensure(SH.k),arr=d[LIST[SH.mode]];
+    const d=ensure(SH.k),arr=d[LIST[SH.mode]],prev=SH.id?arr.find(x=>x.id===SH.id):null;
     let item;
-    if(SH.mode==='income')item={id:SH.id||uid(),name,type:TYPES[E.type.value]?E.type.value:'outro',amount,day:dd,bd,received:E.received.checked};
+    if(SH.mode==='income'){const received=E.received.checked;item={id:SH.id||uid(),name,type:TYPES[E.type.value]?E.type.value:'outro',amount,day:dd,bd,received,...(received&&prev?.bk?{bk:prev.bk}:{})}}
     else{const parts=Math.max(1,Math.min(31,Math.round(+E.parts.value)||1)),outside=E.outside.checked,track=outside?E.track.checked:true;
-      const paidN=parts>1?Math.max(0,Math.min(parts,Math.round(+E.paidn.value)||0)):(E.paid.checked?1:0);
-      item={id:SH.id||uid(),name,amount,day:dd,bd,outside,track,parts,paidN,paid:paidN>=parts}}
+      const paidN=parts>1?Math.max(0,Math.min(parts,Math.round(+E.paidn.value)||0)):(E.paid.checked?1:0),pp=prev?prev.paidN:0,pm=prev?.man||0;
+      item={id:SH.id||uid(),name,amount,day:dd,bd,outside,track,parts,paidN,paid:paidN>=parts,man:paidN>pp?Math.min(paidN,pm+paidN-pp):Math.min(pm,paidN)}}
     const i=arr.findIndex(x=>x.id===item.id);if(i>=0)arr[i]=item;else arr.push(item);save(SH.k);
   }
   closeSheet();render();
@@ -829,9 +949,11 @@ function toggle(kind,id){
   if(!S.loaded||S.ro)return;const d=S.docs[S.month];if(!d)return;
   const it=d[kind==='income'?'incomes':'bills'].find(x=>x.id===id);if(!it)return;
   if(kind==='income'){it.received=!it.received;save(S.month);render();return}
-  if(!it.track)return;const before=it.paidN;
-  it.paidN=it.parts>1?(it.paidN<it.parts?it.paidN+1:0):(it.paid?0:1);it.paid=it.paidN>=it.parts;save(S.month);render();
-  if(it.parts>1){const k=S.month;toast(`${it.name}: ${it.paidN} de ${it.parts} pagos`,()=>{const x=S.docs[k]?.bills.find(b=>b.id===id);if(x){x.paidN=before;x.paid=before>=x.parts;save(k);render()}})}
+  if(!it.track)return;const before=it.paidN,manB=it.man||0;
+  it.paidN=it.parts>1?(it.paidN<it.parts?it.paidN+1:0):(it.paid?0:1);it.paid=it.paidN>=it.parts;
+  // marcado à mão: quando o pagamento aparecer no banco, ele confirma este em vez de contar de novo
+  it.man=it.paidN>before?Math.min(it.paidN,manB+1):Math.min(manB,it.paidN);save(S.month);render();
+  if(it.parts>1){const k=S.month;toast(`${it.name}: ${it.paidN} de ${it.parts} pagos`,()=>{const x=S.docs[k]?.bills.find(b=>b.id===id);if(x){x.paidN=before;x.paid=before>=x.parts;x.man=manB;save(k);render()}})}
 }
 function setInv(v){if(!S.loaded||S.ro)return;v=Math.max(0,Math.min(100,Math.round(+v||0)));const d=ensure(S.month);if(d.investPct===v){render();return}d.investPct=v;save(S.month);render()}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s)})}
@@ -860,7 +982,7 @@ function loginMsg(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user
 async function signIn(){if(!FB)return;$('#lerr').textContent='';
   try{await FB.auth.signInWithPopup(PROVIDER())}
   catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request','auth/web-storage-unsupported'].includes(e.code)){try{await FB.auth.signInWithRedirect(PROVIDER())}catch(e2){$('#lerr').textContent=loginMsg(e2)}}else $('#lerr').textContent=loginMsg(e)}}
-async function signOut(){if(!FB)return;try{localStorage.removeItem('fin:lastSync')}catch(e){}await FB.auth.signOut();S.docs={};S.loaded=false;render()}
+async function signOut(){if(!FB)return;try{localStorage.removeItem('fin:lastSync');localStorage.removeItem('fin:bank')}catch(e){}BANK=null;PEND=[];await FB.auth.signOut();S.docs={};S.loaded=false;render()}
 function setTab(t){const sec=t==='renda'||t==='contas'?t:null;S.tab=sec?'mes':t;try{localStorage.setItem('fin:tab',S.tab)}catch(e){}render();
   if(sec)document.getElementById(sec).scrollIntoView({block:'start'});else window.scrollTo({top:0})}
 
@@ -886,6 +1008,9 @@ document.addEventListener('click',e=>{
   if(ds.catf){S.cat=ds.catf;S.q='';$('#q').value='';if(matchMedia('(max-width:999px)').matches)setTab('gastos');else render();return}
   if(ds.month){S.month=ds.month;render();window.scrollTo({top:0,behavior:'smooth'});return}
   if(ds.inv){setInv((CUR?.ip||0)+(+ds.inv));return}
+  if('bank' in ds){openBank();return}
+  if('bref' in ds){autoSync(true);return}
+  if(ds.bnew){openBankNew(ds.bnew);return}
   if('close' in ds){closeSheet();return}
   if('del' in ds){delItem();return}
 });

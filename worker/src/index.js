@@ -84,6 +84,7 @@ function normalize(t) {
   let name = party || raw.replace(/^(pix\s+(enviado|recebido|transf\w*)|transfer[eê]ncia\s+(enviada|recebida)|pagamento\s+(de|efetuado))\s*[-:–]?\s*/i, '').trim() || raw;
   return { h: 'p' + t.id, date: localDate(t.date), hist, name, v: out ? -amt : amt, raw };
 }
+const numOrNull = x => (x === null || x === undefined || x === '' || !Number.isFinite(+x)) ? null : +x;
 async function sync(url, env) {
   const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : null;
   const key = await pluggyApiKey(env);
@@ -91,6 +92,14 @@ async function sync(url, env) {
   const accs = (await pj('/accounts?itemId=' + env.PLUGGY_ITEM_ID, key)).results || [];
   let bank = accs.filter(a => a.type === 'BANK' && a.subtype === 'CHECKING_ACCOUNT');
   if (!bank.length) bank = accs.filter(a => a.type === 'BANK');
+  const credit = accs.filter(a => a.type === 'CREDIT');
+  // Caixinhas e outros investimentos: se a autorização não incluir investimentos, segue sem eles.
+  let investments = null;
+  try {
+    const inv = await pj('/investments?itemId=' + env.PLUGGY_ITEM_ID, key);
+    investments = (inv.results || []).filter(i => i.status !== 'TOTAL_WITHDRAWAL' && +i.balance > 0)
+      .map(i => ({ name: String(i.name || 'Investimento'), type: i.type || null, subtype: i.subtype || null, balance: +i.balance }));
+  } catch (e) { investments = null; }
   const txs = [];
   for (const a of bank) {
     let next = '?accountId=' + a.id + (from ? '&dateFrom=' + from : ''), pages = 0;
@@ -100,9 +109,23 @@ async function sync(url, env) {
       next = page.next || null;
     }
   }
+  const c = item.connector || null;
   return {
-    item: { status: item.status, lastUpdatedAt: item.lastUpdatedAt || item.updatedAt || null },
-    accounts: bank.map(a => ({ name: a.name, subtype: a.subtype, balance: a.balance })),
+    item: {
+      status: item.status || null,
+      executionStatus: item.executionStatus || null,
+      lastUpdatedAt: item.lastUpdatedAt || item.updatedAt || null,
+      nextAutoSyncAt: item.nextAutoSyncAt || null,
+      consentExpiresAt: item.consentExpiresAt || null,
+      error: item.error ? String(item.error.message || item.error.code || 'erro') : null,
+      connector: c ? { name: c.name || null, imageUrl: c.imageUrl || null, primaryColor: c.primaryColor || null } : null,
+    },
+    accounts: bank.map(a => ({ name: a.name, subtype: a.subtype, balance: numOrNull(a.balance) })),
+    cards: credit.map(a => {
+      const cd = a.creditData || {};
+      return { name: a.name, balance: numOrNull(a.balance), limit: numOrNull(cd.creditLimit), available: numOrNull(cd.availableCreditLimit), due: cd.balanceDueDate || null };
+    }),
+    investments,
     transactions: txs,
   };
 }
