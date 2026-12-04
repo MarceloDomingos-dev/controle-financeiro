@@ -189,7 +189,7 @@ module.exports = {
     ['Contas marcadas como', 'Bills marked as', 'Las cuentas marcadas como'], ['pago por fora', 'paid by someone else', 'pagado por otros'], ['ficam anotadas, mas não saem do seu salário.', 'are recorded but do not come out of your salary.', 'quedan anotadas, pero no salen de tu salario.'],
     ['por fora', 'by others', 'por otros'], ['Só registro', 'Record only', 'Solo registro'], ['só registro', 'record only', 'solo registro'],
     ['vence dia 3', 'due on the 3rd', 'vence el día 3'], ['vence dia 5 (5º dia útil)', 'due on day 5 (5º business day)', 'vence el día 5 (5º día hábil)'],
-    ['2 de 4 pagos', '2 of 4 paid', '2 de 4 pagados'], ['R$ 40,00 cada', 'R$ 40,00 each', 'R$ 40,00 cada uno'],
+    ['2 de 4 pagos', '2 of 4 paid', '2 de 4 pagados'], ['R$ 40,00 cada', 'R$ 40,00 each', 'R$ 40,00 cada uno'], ['faltam R$ 120,00', 'R$ 120,00 left to pay', 'faltan R$ 120,00'],
     ['Cartão de crédito', 'Credit card', 'Tarjeta de crédito'], ['Adicionar fatura de cartão', 'Add card bill', 'Añadir factura de tarjeta'], ['Nenhuma fatura neste mês.', 'No card bills this month.', 'No hay facturas este mes.'],
     ['Fatura não é conta fixa: só entra no mês em que você tiver uma para pagar. Ela sai do que sobra porque precisa ser paga.', 'A card bill is not a fixed bill: it only goes in the months you have one to pay. It comes out of what is left because it has to be paid.', 'La factura no es una cuenta fija: solo entra en el mes en que tengas una por pagar. Sale del sobrante porque hay que pagarla.'],
     // formulários
