@@ -142,6 +142,8 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
   <div class="stack" id="homeBody" hidden>
     <div class="tiles" id="tiles"></div>
     <button type="button" class="card bank" id="bank" data-bank hidden></button>
+    <div class="sec" id="wHead"><h2>Quero comprar</h2><span class="mute nw" id="wSum"></span></div>
+    <div class="group" id="wlist"></div>
     <div class="sec"><h2>Resumo do mês</h2></div>
     <div class="group" id="resumo"></div>
     <div class="stack mob"><div class="sec"><h2>Últimos gastos</h2><button class="link" data-tab="gastos">Ver todos</button></div><div class="group" id="recent"></div></div>
@@ -192,6 +194,12 @@ button.it:active,.itm:active,button.row:active,.crow:active,.addrow:active{backg
 button.btx:active{background:var(--fill)}.btx .t b{font-size:15px}.bx{display:grid;justify-items:end;gap:2px}.btx .a{font-size:15px}.btx .a.in{color:var(--gt)}
 .tag{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}.tag.ok{color:var(--gt);background:var(--gs)}.tag.new{color:var(--o);background:#fff2e0}.tag.mu{color:var(--mute);background:var(--fill)}
 a.btn{text-decoration:none}
+.wi{align-items:flex-start}.wi .ico{margin-top:2px}.wico{background:#efe9ff;color:#7b4ddb}
+.wn{color:inherit;text-decoration:none;display:block}.wn b{color:var(--gt);text-decoration:underline;text-decoration-color:rgba(26,127,55,.35);text-underline-offset:3px}
+.wtop{display:inline-block;font-size:12px;font-weight:600;color:#7b4ddb;background:#efe9ff;border-radius:6px;padding:0 6px;margin-top:3px}
+.wsg{display:block;margin-top:3px;line-height:1.35;white-space:normal}.wsg.ok{color:var(--gt)}.wsg.warn{color:var(--o)}.wsg.plan{color:var(--blue,#0a6cff)}.wsg.bad{color:var(--r)}
+.wv{display:flex;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;padding:6px 0 6px 8px;flex:none;cursor:pointer}.wv .a{font-weight:600}
+.btn.wbuy{background:var(--btn);color:var(--btnt);width:100%;margin-bottom:10px}
 </style>
 <section class="view" id="renda" aria-label="Renda">
   <div class="sec"><h2>Renda</h2><span class="mute nw" id="rSum"></span></div>
@@ -493,7 +501,7 @@ function renderHome(c){
   if(showSetup){const p=prevKey(S.month);
     setup.innerHTML=`<h2>${label(S.month)} ainda está vazio</h2><p class="mute">${p?`Posso montar o mês com a renda fixa e as contas de ${label(p)}. Os extras não entram, e tudo começa como não recebido e não pago.`:'Comece adicionando sua renda e suas contas fixas.'}</p><div class="acts">${p?`<button class="btn" data-act="copy">Copiar de ${label(p)}</button>`:''}<button class="btn alt" data-act="blank">Começar do zero</button></div>`;return}
   if(!S.loaded)return;
-  renderBankCard(c);
+  renderBankCard(c);renderWish(c);
   const pd=$('#pend');pd.hidden=!PEND.length;if(PEND.length)pd.textContent=`${PEND.length} ${PEND.length===1?'lançamento novo do banco espera':'lançamentos novos do banco esperam'} você classificar`;
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
   const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
@@ -573,7 +581,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='23';
+const APPV='25';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -657,7 +665,7 @@ async function flush(id){
 let offT=0;
 function onSnap(snap){
   const next={};
-  for(const d of snap.docs)if(isKey(d.id)||d.id==='rules')next[d.id]=busy(d.id)&&S.docs[d.id]?S.docs[d.id]:(d.id==='rules'?normRules(d.data()):norm(d.data()));
+  for(const d of snap.docs)if(isKey(d.id)||d.id==='rules'||d.id==='wish')next[d.id]=busy(d.id)&&S.docs[d.id]?S.docs[d.id]:(d.id==='rules'?normRules(d.data()):d.id==='wish'?normWish(d.data()):norm(d.data()));
   for(const id in S.docs)if(busy(id)&&!next[id])next[id]=S.docs[id];
   S.docs=next;
   clearTimeout(offT);
@@ -841,6 +849,80 @@ function carryUpdate(){
     d.incomes.unshift({id:uid(),name,type:'extra',amount:start,day:1,bd:false,received:true,carry:true});save(tk);render();return}
   if(Math.abs(i.amount-start)>=.01){i.amount=start;i.received=true;save(tk);render()}
 }
+// ---- Quero comprar: lista de desejos com sugestão de quando comprar ----
+const BAG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
+const safeUrl=u=>{try{const x=new URL(String(u||'').trim());return /^https?:$/.test(x.protocol)?x.href:''}catch(e){return''}};
+function normWish(d){const A=x=>Array.isArray(x)?x:[];return{v:1,items:A(d&&d.items).filter(i=>i&&typeof i==='object').map((i,n)=>({id:String(i.id||'w'+n),name:String(i.name||'Item').slice(0,80),price:Math.max(0,+i.price||0),url:safeUrl(i.url),top:!!i.top,t:+i.t||0}))}}
+const wishItems=()=>(S.docs.wish?.items||[]).slice().sort((a,b)=>(b.top-a.top)||(a.t-b.t));
+// Plano do mês que vem: renda fixa − contas fixas − investimento (antes dos gastos do dia a dia).
+function nextPlan(tk){
+  const nk=addMonth(tk,1);
+  if(S.docs[nk]){const c2=calc(nk),sal=c2.inc.find(i=>i.type==='salario');return{k:nk,free:c2.sobra,dim:c2.dim,salDay:sal&&sal.day?effDay(sal,nk):null}}
+  const c=calc(tk),inc=c.inc.filter(i=>i.type!=='extra'),fix=c.bills.filter(b=>!b.outside&&!b.card).reduce((a,b)=>a+b.amount,0);
+  const sal=inc.filter(i=>i.type==='salario').reduce((a,i)=>a+i.amount,0),s1=inc.find(i=>i.type==='salario');
+  return{k:nk,free:inc.reduce((a,i)=>a+i.amount,0)-fix-sal*c.ip/100,dim:dimOf(nk),salDay:s1&&s1.day?effDay(s1,nk):null};
+}
+// Sugestão para cada item, na ordem da lista (os de cima têm preferência).
+function wishPlan(){
+  const tk=keyOf(new Date()),c=calc(tk),items=wishItems(),out={};
+  if(!S.docs[tk])return out;
+  const left=Math.max(1,c.left),perDay=Math.max(c.disp,0)/left,np=nextPlan(tk),save=Math.max(50,Math.round(np.free*.25/10)*10);
+  let usedNow=0,usedNext=0,planned=0;
+  for(const it of items){
+    const P=it.price;
+    if(!(P>0)){out[it.id]={k:'mu',t:'Coloque o valor para eu sugerir quando comprar.'};continue}
+    const after=(c.disp-usedNow-P)/left;
+    if(c.disp>0&&after>=perDay*.75){usedNow+=P;out[it.id]={k:'ok',t:`Pode comprar agora: depois sobram ${money(after)} por dia até o dia ${c.dim}.`};continue}
+    if(c.disp>0&&after>=perDay*.45){usedNow+=P;out[it.id]={k:'warn',t:`Dá para comprar agora, mas aperta: sobram ${money(after)} por dia (hoje são ${money(perDay)}).`};continue}
+    const nPer=np.free/np.dim,nAfter=(np.free-usedNext-P)/np.dim,mName=MES[ym(np.k)[1]-1].toLowerCase();
+    if(np.free>0&&nAfter>=nPer*.7){usedNext+=P;out[it.id]={k:'plan',t:np.salDay?`Melhor esperar o salário: em ${mName}, a partir do dia ${np.salDay}, dá para comprar e ainda sobram ${money(nAfter)} por dia.`:`Melhor esperar ${mName}: dá para comprar e ainda sobram ${money(nAfter)} por dia.`};continue}
+    if(np.free>0&&nAfter>=nPer*.45){usedNext+=P;out[it.id]={k:'warn',t:np.salDay?`Em ${mName}, depois do salário (dia ${np.salDay}), dá para comprar, mas aperta: sobram ${money(nAfter)} por dia.`:`Em ${mName} dá para comprar, mas aperta: sobram ${money(nAfter)} por dia.`};continue}
+    if(np.free<=0){out[it.id]={k:'bad',t:'Com a renda e as contas de hoje não sobra para isso.'};continue}
+    planned+=P;const months=Math.max(1,Math.ceil(planned/save)),bk=addMonth(tk,months),[by,bm]=ym(bk);
+    out[it.id]={k:'plan',t:`Planeje: separando ${money(save)} por mês, dá para comprar em ${MES[bm-1].toLowerCase()} de ${by}.`};
+  }
+  return out;
+}
+function renderWish(c){
+  const L=$('#wlist');if(!L)return;const on=S.loaded;$('#wHead').hidden=!on;L.hidden=!on;if(!on)return;
+  const items=wishItems(),plan=wishPlan(),tot=items.reduce((a,i)=>a+i.price,0);
+  $('#wSum').textContent=items.length?`${money(tot)} em ${items.length} ${items.length===1?'item':'itens'}`:'';
+  L.innerHTML=(items.length?items.map(it=>{const sg=plan[it.id];
+    const nm=it.url?`<a class="wn" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="Abrir o link"><b data-ut>${esc(it.name)}</b></a>`:`<b data-ut>${esc(it.name)}</b>`;
+    return`<div class="it wi"><span class="ico wico">${BAG}</span><span class="t">${nm}${it.top?'<small class="wtop">Prioridade</small>':''}${sg?`<small class="wsg ${sg.k}">${esc(sg.t)}</small>`:''}</span><button type="button" class="wv" data-edit="wish" data-id="${esc(it.id)}" aria-label="Editar item"><span class="a">${it.price>0?money(it.price):'—'}</span>${CHEV}</button></div>`}).join('')
+    :'<p class="empty">Nada na lista ainda. Adicione o que você quer comprar e eu sugiro quando.</p>')+`<button class="addrow" data-add="wish">${PLUS}Adicionar item</button>`;
+}
+function openWish(id){
+  if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
+  const it=id?(S.docs.wish?.items||[]).find(x=>x.id===id):null;if(id&&!it)return;
+  SH={mode:'wish',id:id||null};
+  const f=$('#sheet');
+  f.innerHTML=`<div class="grab"></div><div class="sh-top"><button type="button" class="link" data-close>Cancelar</button><h3>${it?'Editar item':'Novo item'}</h3><button class="link b" type="submit">Salvar</button></div>
+  <label class="amt"><span>R$</span><input name="amount" inputmode="decimal" placeholder="0,00" aria-label="Valor"></label>
+  <div class="fg">${field('w-name','Nome','<input id="w-name" name="name" type="text" maxlength="80" placeholder="Ex.: Fone Bluetooth" autocomplete="off">')}${field('w-url','Link','<input id="w-url" name="url" type="url" inputmode="url" placeholder="Cole o link do produto ou do carrinho" autocomplete="off" autocapitalize="off" spellcheck="false">')}${swField('w-top','Prioridade','Aparece primeiro e tem preferência no planejamento','top')}</div>
+  <p class="err" id="ferr" aria-live="polite"></p>${it?`<button type="button" class="btn wbuy" data-wbought>Comprei</button><button type="button" class="btn del" data-wdel>Apagar</button>`:''}`;
+  const E=f.elements;E.amount.value=it&&it.price?String(it.price.toFixed(2)).replace('.',','):'';E.name.value=it?.name||'';E.url.value=it?.url||'';E.top.checked=!!it?.top;
+  const fit=()=>{E.amount.style.width=Math.max(4,E.amount.value.length)+.6+'ch'};E.amount.addEventListener('input',fit);fit();
+  $('#scrim').hidden=false;lockBody();fitScrim();if(!it)setTimeout(()=>E.name.focus(),80);
+}
+function saveWish(){
+  const E=$('#sheet').elements,err=$('#ferr'),name=E.name.value.trim(),rawUrl=E.url.value.trim(),url=rawUrl?safeUrl(/^https?:\/\//i.test(rawUrl)?rawUrl:'https://'+rawUrl):'';
+  const price=num(E.amount.value);
+  if(!name){err.textContent='Dê um nome.';E.name.focus();return}
+  if(rawUrl&&!url){err.textContent='Link inválido: use um endereço que comece com https://';E.url.focus();return}
+  if(E.amount.value.trim()&&!(price>0)){err.textContent='Digite um valor maior que zero.';return}
+  if(!S.docs.wish)S.docs.wish={v:1,items:[]};const L=S.docs.wish.items,old=SH.id?L.find(x=>x.id===SH.id):null;
+  const item={id:old?.id||uid(),name:name.slice(0,80),price:price>0?price:0,url,top:E.top.checked,t:old?.t||Date.now()};
+  if(old)L[L.indexOf(old)]=item;else L.push(item);save('wish');closeSheet(true);render();
+}
+function delWish(){const L=S.docs.wish?.items;if(!L||!SH)return;const i=L.findIndex(x=>x.id===SH.id);if(i<0)return;const[it]=L.splice(i,1);save('wish');closeSheet(true);render();
+  toast('Item apagado',()=>{if(!S.docs.wish)S.docs.wish={v:1,items:[]};S.docs.wish.items.push(it);save('wish');render()})}
+// Comprei: vira um gasto em Compras (hoje) e sai da lista. Quando o banco trouxer, o app junta os dois.
+function boughtWish(){const L=S.docs.wish?.items;if(!L||!SH)return;const i=L.findIndex(x=>x.id===SH.id);if(i<0)return;const it=L[i];
+  if(!(it.price>0)){$('#ferr').textContent='Coloque o valor antes de marcar como comprado.';return}
+  const tk=keyOf(new Date()),d=ensure(tk),e={id:uid(),date:todayStr(),desc:it.name,cat:'compras',amount:it.price,t:Date.now()};
+  d.expenses.push(e);L.splice(i,1);save(tk);save('wish');closeSheet(true);render();
+  toast('Compra lançada em Gastos',()=>{const dd=S.docs[tk];if(dd){dd.expenses=dd.expenses.filter(x=>x.id!==e.id);save(tk)}if(!S.docs.wish)S.docs.wish={v:1,items:[]};S.docs.wish.items.push(it);save('wish');render()})}
 function openImport(){if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
   SH={mode:'import'};IMP=null;renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
 function impTop(title,right){return`<div class="grab"></div><div class="sh-top"><button type="button" class="link" data-close>Fechar</button><h3>${title}</h3>${right||'<span style="width:64px"></span>'}</div>`}
@@ -962,7 +1044,7 @@ const VV=window.visualViewport;
 function fitScrim(){const sc=$('#scrim');if(!VV||sc.hidden)return;sc.style.top=VV.offsetTop+'px';sc.style.height=VV.height+'px'}
 if(VV){VV.addEventListener('resize',fitScrim);VV.addEventListener('scroll',fitScrim)}
 function submitSheet(ev){
-  ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
+  ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='wish'){saveWish();return}if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
   const E=ev.target.elements,err=$('#ferr'),amount=num(E.amount.value);
   if(!(amount>0)){err.textContent='Digite um valor maior que zero.';E.amount.focus();return}
   if(SH.mode==='expense'){
@@ -1048,8 +1130,12 @@ document.addEventListener('click',e=>{
   if(ds.imp==='skip'){qNext(true);return}
   if(ds.tab){setTab(ds.tab);return}
   if(ds.add==='card'){openSheet('bill');if(SH){SH.card=true;const E=$('#sheet').elements;if(E.card)E.card.checked=true;if(E.name&&!E.name.value)E.name.placeholder='Ex.: Cartão XP'}return}
+  if(ds.add==='wish'){openWish();return}
   if(ds.add){openSheet(ds.add);return}
+  if(ds.edit==='wish'){openWish(ds.id);return}
   if(ds.edit){openSheet(ds.edit,ds.id);return}
+  if('wbought' in ds){boughtWish();return}
+  if('wdel' in ds){delWish();return}
   if(ds.tg){toggle(ds.tg,ds.id);return}
   if(ds.act){if(!S.loaded||S.ro)return;ensure(S.month,ds.act);save(S.month);render();return}
   if(ds.chip!==undefined){S.cat=ds.chip;render();return}
@@ -1092,7 +1178,7 @@ render();
   let db=null;const cl=window.claude;
   if(cl&&typeof cl.use==='function'){try{db=await cl.use('db')}catch(e){db=null}}
   if(!db&&window.FIN_CONFIG&&window.FIN_CONFIG.firebase){startFirebase();return}
-  if(!db){S.store='local';try{const raw=JSON.parse(localStorage.getItem('fin:docs')||'{}');for(const k in raw)if(isKey(k))S.docs[k]=norm(raw[k]);if(raw.rules)S.docs.rules=normRules(raw.rules)}catch(e){}S.loaded=true;setSync('local');render();return}
+  if(!db){S.store='local';try{const raw=JSON.parse(localStorage.getItem('fin:docs')||'{}');for(const k in raw)if(isKey(k))S.docs[k]=norm(raw[k]);if(raw.rules)S.docs.rules=normRules(raw.rules);if(raw.wish)S.docs.wish=normWish(raw.wish)}catch(e){}S.loaded=true;setSync('local');render();return}
   DB=db;S.store='db';setSync('loading');
   loadT=setTimeout(()=>{if(!S.loaded)setSync('err','Não consegui carregar ainda')},10000);
   db.collection('fin').onSnapshot(onSnap,e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='revoked'){S.ro=true;setSync('ro')}else setSync('err','Sem conexão: recarregue a página');render()});
