@@ -3,7 +3,6 @@
   "short_name": "Finanzas",
   "description": "Gastos, ingresos y cuentas del mes, con el extracto del banco.",
   "lang": "es-ES",
-  "start_url": "./?lang=es",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",

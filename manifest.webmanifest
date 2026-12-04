@@ -3,7 +3,6 @@
   "short_name": "Finanças",
   "description": "Gastos, renda e contas do mês, com extrato do banco.",
   "lang": "pt-BR",
-  "start_url": "./?lang=pt",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
