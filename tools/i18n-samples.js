@@ -179,7 +179,6 @@ module.exports = {
     // renda
     ['Renda', 'Income', 'Ingresos'], ['2 de 3 já caiu', '2 of 3 received', '2 de 3 ya entraron'], ['Adicionar fonte de renda', 'Add income source', 'Añadir fuente de ingreso'], ['Nenhuma fonte de renda neste mês.', 'No income sources this month.', 'No hay fuentes de ingreso este mes.'],
     ['já caiu', 'received', 'ya entró'], ['a receber', 'to receive', 'por recibir'], ['dia 5', 'day 5', 'día 5'], ['dia 5 (5º dia útil)', 'day 5 (5º business day)', 'día 5 (5º día hábil)'],
-    ['Salário do estágio', 'Salário do estágio', 'Salário do estágio'],
     ['Sai da conta antes da sobra. Só conta a renda do tipo Salário (R$ 800,00 este mês).', 'Comes out before what is left. Only Salary-type income counts (R$ 800,00 this month).', 'Sale de la cuenta antes del sobrante. Solo cuenta el ingreso de tipo Salario (R$ 800,00 este mes).'],
     ['do salário', 'of salary', 'del salario'], ['Porcentagem do salário para investir', 'Percentage of salary to invest', 'Porcentaje del salario para invertir'], ['Diminuir 5%', 'Decrease 5%', 'Disminuir 5%'], ['Aumentar 5%', 'Increase 5%', 'Aumentar 5%'],
     // contas

@@ -15,7 +15,7 @@ function cors(env) {
   return {
     'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
   };
@@ -129,16 +129,41 @@ async function sync(url, env) {
     transactions: txs,
   };
 }
+// Tradução das descrições que o usuário digita (português -> idioma do aparelho), com o Workers AI.
+const AI_MODEL = '@cf/meta/m2m100-1.2b';
+const LANG_NAME = { pt: 'portuguese', en: 'english', es: 'spanish' };
+async function translate(req, env) {
+  if (!env.AI) throw new Error('tradução não configurada no servidor');
+  const body = await req.json().catch(() => ({}));
+  const target = ['en', 'es'].includes(body.target) ? body.target : null;
+  if (!target) return { error: 'idioma inválido' };
+  const texts = [...new Set((Array.isArray(body.texts) ? body.texts : []).filter(t => typeof t === 'string' && t.trim()))].slice(0, 40).map(t => t.slice(0, 200));
+  const out = {};
+  await Promise.all(texts.map(async t => {
+    try {
+      let r = await env.AI.run(AI_MODEL, { text: t, source_lang: 'pt', target_lang: target });
+      let v = r && r.translated_text;
+      if (!v) { r = await env.AI.run(AI_MODEL, { text: t, source_lang: LANG_NAME.pt, target_lang: LANG_NAME[target] }); v = r && r.translated_text; }
+      if (v && String(v).trim()) out[t] = String(v).trim();
+    } catch (e) { /* segue sem essa */ }
+  }));
+  return { translations: out };
+}
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
     if (url.pathname === '/' ) return json({ ok: true, service: 'financas-pluggy' }, 200, env);
-    if (url.pathname !== '/sync' || req.method !== 'GET') return json({ error: 'não encontrado' }, 404, env);
+    const route = url.pathname === '/sync' && req.method === 'GET' ? 'sync' : url.pathname === '/translate' && req.method === 'POST' ? 'translate' : null;
+    if (!route) return json({ error: 'não encontrado' }, 404, env);
     const auth = req.headers.get('Authorization') || '';
     if (!auth.startsWith('Bearer ')) return json({ error: 'faça login no app' }, 401, env);
     try { await verifyFirebaseToken(auth.slice(7), env); }
     catch (e) { return json({ error: 'login inválido' }, 401, env); }
+    if (route === 'translate') {
+      try { return json(await translate(req, env), 200, env); }
+      catch (e) { return json({ error: String(e.message || e) }, 502, env); }
+    }
     if (!env.PLUGGY_CLIENT_SECRET) return json({ error: 'o client_secret ainda não foi configurado no servidor' }, 500, env);
     try { return json(await sync(url, env), 200, env); }
     catch (e) { return json({ error: String(e.message || e) }, 502, env); }

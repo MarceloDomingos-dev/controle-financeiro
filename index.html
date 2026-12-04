@@ -471,7 +471,7 @@ function dayName(ds){
   const s=dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s.charAt(0).toUpperCase()+s.slice(1);
 }
 const shortDate=ds=>{if(!ds)return'';const[,m,d]=ds.split('-').map(Number);return d+' '+MS[m-1]};
-const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}</small></span><span class="a">− ${money(e.amount)}</span></button>`};
+const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b data-ut>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}</small></span><span class="a">− ${money(e.amount)}</span></button>`};
 const sortEx=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||y.t-x.t);
 
 function render(){
@@ -562,13 +562,13 @@ function renderGraf(c){
 
 function renderRenda(c){
   $('#rSum').textContent=c.inc.length?`${money(c.rec)} de ${money(c.prev)} já caiu`:'';
-  const rows=c.inc.map(i=>`<div class="it"><button class="tg" data-tg="income" data-id="${esc(i.id)}" aria-pressed="${i.received}" aria-label="${i.received?'Marcar como não recebido':'Marcar como recebido'}: ${esc(i.name)}"><i></i></button><button class="itm" data-edit="income" data-id="${esc(i.id)}"><span class="t"><b>${esc(i.name)}</b><small>${[TYPES[i.type],i.received?'já caiu':'a receber',dayTxt(i,S.month,'dia')].filter(Boolean).join(' · ')}</small></span><span class="a${i.received?'':' mu'}">${money(i.amount)}</span></button></div>`).join('');
+  const rows=c.inc.map(i=>`<div class="it"><button class="tg" data-tg="income" data-id="${esc(i.id)}" aria-pressed="${i.received}" aria-label="${i.received?'Marcar como não recebido':'Marcar como recebido'}: ${esc(i.name)}"><i></i></button><button class="itm" data-edit="income" data-id="${esc(i.id)}"><span class="t"><b data-ut>${esc(i.name)}</b><small>${[TYPES[i.type],i.received?'já caiu':'a receber',dayTxt(i,S.month,'dia')].filter(Boolean).join(' · ')}</small></span><span class="a${i.received?'':' mu'}">${money(i.amount)}</span></button></div>`).join('');
   $('#rlist').innerHTML=(S.loaded?rows||'<p class="empty">Nenhuma fonte de renda neste mês.</p>':'<p class="empty">Carregando…</p>')+`<button class="addrow" data-add="income">${PLUS}Adicionar fonte de renda</button>`;
   $('#invBox').innerHTML=`<div class="ch"><h2>Investimento</h2><b class="nw">${money(c.inv)}</b></div><div class="inv-r"><div class="step"><button data-inv="-5" aria-label="Diminuir 5%">−</button><input id="invIn" type="number" inputmode="numeric" min="0" max="100" step="1" value="${c.ip}" aria-label="Porcentagem do salário para investir"><span class="pc">%</span><button data-inv="5" aria-label="Aumentar 5%">+</button></div><span>do salário</span></div><p class="mute" style="margin:0;font-size:14px">Sai da conta antes da sobra. Só conta a renda do tipo Salário (${money(c.sal)} este mês).</p>`;
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='12';
+const APPV='13';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -577,7 +577,7 @@ function renderContas(c){renderAcct();
   const rows=bl.map(b=>{const part=b.parts>1&&b.paidN>0&&!b.paid;
     const lead=b.track?`<button class="tg${part?' part':''}" style="--p:${(b.paidN/b.parts).toFixed(3)}" data-tg="bill" data-id="${esc(b.id)}" aria-pressed="${b.paid}" aria-label="${b.parts>1?(b.paid?'Zerar pagamentos':'Marcar mais um pagamento'):(b.paid?'Marcar como não paga':'Marcar como paga')}: ${esc(b.name)}"><i></i></button>`:`<span class="reg" title="Só registro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="3.5" width="13" height="17" rx="2.5"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>`;
     const st=!b.track?'só registro':b.parts>1?`${b.paidN} de ${b.parts} pagos · ${money(b.amount/b.parts)} cada`:(b.paid?'paga':'a pagar');
-    return{card:b.card,h:`<div class="it">${lead}<button class="itm" data-edit="bill" data-id="${esc(b.id)}"><span class="t"><b>${esc(b.name)}${b.outside?'<span class="badge">por fora</span>':''}</b><small>${[st,dayTxt(b,S.month,'vence dia')].filter(Boolean).join(' · ')}</small></span><span class="a${b.outside?' mu':''}">${money(b.amount)}</span></button></div>`}});
+    return{card:b.card,h:`<div class="it">${lead}<button class="itm" data-edit="bill" data-id="${esc(b.id)}"><span class="t"><b data-ut>${esc(b.name)}${b.outside?'<span class="badge">por fora</span>':''}</b><small>${[st,dayTxt(b,S.month,'vence dia')].filter(Boolean).join(' · ')}</small></span><span class="a${b.outside?' mu':''}">${money(b.amount)}</span></button></div>`}});
   const fixRows=rows.filter(x=>!x.card).map(x=>x.h).join(''),cardRows=rows.filter(x=>x.card).map(x=>x.h).join('');
   $('#clist').innerHTML=(S.loaded?fixRows||'<p class="empty">Nenhuma conta fixa neste mês.</p>':'<p class="empty">Carregando…</p>')+`<button class="addrow" data-add="bill">${PLUS}Adicionar conta fixa</button>`;
   $('#cardlist').innerHTML=(S.loaded?cardRows||'<p class="empty">Nenhuma fatura neste mês.</p>':'')+`<button class="addrow" data-add="card">${PLUS}Adicionar fatura de cartão</button>`;
@@ -1033,6 +1033,10 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='invIn')setInv
   if(t.dataset&&t.dataset.mk&&IMP){IMP.months[t.dataset.mk].on=t.checked;renderImport()}});
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderGastos(CUR)});
 $('#sheet').addEventListener('submit',submitSheet);
+// Tradução dos textos que você digita (Workers AI no servidor). Chamada pelo i18n.js quando o aparelho não está em português.
+window.FIN_TRANSLATE=async(texts,target)=>{const cfg=window.FIN_CONFIG;if(!S.user||!cfg||!cfg.worker)return null;
+  const tok=await S.user.getIdToken(),r=await fetch(cfg.worker.replace(/\/$/,'')+'/translate',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({texts,target})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j.translations||{}};
 // Segurar o dedo num valor: oferece copiar (para colar no Pix)
 let lpT=0,lpFired=false,lpXY=null;
 function moneyAt(t,x,y){const el=t&&t.closest&&t.closest('b,.a,.v,.cv,td,.qv,.wv,span');if(!el||el.closest('#toast'))return null;const tx=(el.textContent||'').trim();if(tx.length>28)return null;const m=tx.match(/R\$\s?−?-?[\d.]+,\d{2}/);if(!m)return null;const r=el.getBoundingClientRect();return x>=r.left-6&&x<=r.right+6&&y>=r.top-6&&y<=r.bottom+6?m[0]:null}

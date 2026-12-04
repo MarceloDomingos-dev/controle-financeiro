@@ -46,9 +46,35 @@
 
   const D = (window.FIN_I18N && window.FIN_I18N[LANG]) || {};
   const RULES = (D.__rules || []).map(([p, r]) => [new RegExp(p), r]);
+  // Textos que você digita (descrições, nomes de contas e rendas): traduzidos pelo servidor e guardados neste aparelho.
+  const UTK = 'fin:ut:' + LANG; let UT = {};
+  try { UT = JSON.parse(localStorage.getItem(UTK) || '{}') || {}; } catch (e) { UT = {}; }
+  const OUTV = new Set(Object.values(UT)), pend = new Set(), tried = new Set(), utNodes = new Set();
+  let utT = 0, waits = 0;
+  function utQueue(t) { if (UT[t] != null || tried.has(t) || OUTV.has(t)) return; pend.add(t); clearTimeout(utT); utT = setTimeout(utFlush, 700); }
+  async function utFlush() {
+    if (!pend.size) return;
+    if (typeof window.FIN_TRANSLATE !== 'function') { if (waits++ < 40) utT = setTimeout(utFlush, 3000); return; }
+    const batch = [...pend].slice(0, 40); batch.forEach(t => pend.delete(t));
+    let res;
+    try { res = await window.FIN_TRANSLATE(batch, LANG); } catch (e) { batch.forEach(t => tried.add(t)); return; }
+    if (res == null) { batch.forEach(t => pend.add(t)); if (waits++ < 40) utT = setTimeout(utFlush, 3000); return; } // ainda sem login
+    let got = 0;
+    for (const t of batch) { if (res[t]) { UT[t] = res[t]; OUTV.add(res[t]); got++; } else tried.add(t); }
+    if (got) {
+      try { localStorage.setItem(UTK, JSON.stringify(UT)); } catch (e) {}
+      for (const n of [...utNodes]) {
+        if (!n.isConnected) { utNodes.delete(n); continue; }
+        const core = n.nodeValue.trim();
+        if (UT[core] != null) { n.nodeValue = n.nodeValue.replace(core, UT[core]); done.set(n, n.nodeValue); utNodes.delete(n); }
+      }
+    }
+    if (pend.size) utT = setTimeout(utFlush, 200);
+  }
   const mapTokens = s => { const { out, toks } = tpl(s); return out.replace(/\{(\d+)\}/g, (_, i) => mapWord(toks[+i] ?? '')); };
   function one(core) {
     if (D[core] != null) return D[core];
+    if (UT[core] != null) return UT[core];
     for (const [re, r] of RULES) {
       const m = core.match(re);
       if (m) return r.replace(/\$(\d)/g, (_, i) => { const v = m[+i] ?? ''; const t = v ? one(v) : null; return t != null ? t : mapTokens(v); });
@@ -73,6 +99,14 @@
   function doText(n) {
     if (done.get(n) === n.nodeValue) return;
     const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+    if (p.closest && p.closest('[data-ut]')) { // texto digitado por você
+      const core = n.nodeValue.trim();
+      if (core && /\p{L}/u.test(core) && !OUTV.has(core)) {
+        const t = D[core] ?? UT[core];
+        if (t != null) n.nodeValue = n.nodeValue.replace(core, t); else { utQueue(core); utNodes.add(n); }
+      }
+      done.set(n, n.nodeValue); return;
+    }
     const t = tr(n.nodeValue);
     if (t != null && t !== n.nodeValue) n.nodeValue = t;
     done.set(n, n.nodeValue);
