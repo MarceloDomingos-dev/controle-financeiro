@@ -24,7 +24,7 @@
    PICTURE: anel verde grande sobre branco com a sobra do mês e um ponto marcando o ritmo ideal de hoje.
    COLOUR and TYPE: predominantemente branco (pedido do Marcelo, também no modo escuro), verde iOS #34c759/#248a3d nos destaques, laranja e vermelho só como alerta; SF Pro com Inter.
    LAYOUT: celular = título grande, anel, blocos, listas agrupadas, abas embaixo e botão +; desktop = três colunas com tudo à vista. */
-:root,:root[data-theme]{color-scheme:light;--bg:#fff;--card:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:#ebebf0;--fill:#f2f2f5;--dim:#c7c7cc;--g:#34c759;--gt:#248a3d;--gs:#eaf8ee;--btn:#248a3d;--btnt:#fff;--o:#c25e00;--r:#d70015;--sh:0 1px 3px rgba(0,0,0,.04),0 6px 18px -12px rgba(0,0,0,.08)}
+:root,:root[data-theme]{color-scheme:light;--bg:#fff;--card:#fff;--ink:#1d1d1f;--mute:#636366;--line:#ebebf0;--fill:#f2f2f5;--dim:#c7c7cc;--g:#34c759;--gt:#1e7a35;--gs:#eaf8ee;--btn:#1e7a35;--btnt:#fff;--o:#a65200;--r:#d70015;--sh:0 1px 3px rgba(0,0,0,.04),0 6px 18px -12px rgba(0,0,0,.08)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -82,7 +82,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 @media(max-width:999px){.view{display:none}body[data-tab=home] #home,body[data-tab=gastos] #gastos,body[data-tab=graf] #graf,body[data-tab=mes] #renda,body[data-tab=mes] #contas{display:grid}.desk{display:none!important}}
 #renda,#contas{scroll-margin-top:calc(env(safe-area-inset-top) + 76px)}
 @media(min-width:1000px){.app{max-width:1440px;padding-bottom:48px;grid-template-columns:minmax(0,360px) minmax(0,1fr);grid-template-areas:"c1 c2" "c1 c3" "h h";grid-template-rows:auto 1fr auto;align-items:start;gap:20px}.col{display:grid;gap:20px;align-content:start}.c1{grid-area:c1}.c2{grid-area:c2}.c3{grid-area:c3}#histSec{grid-area:h;display:grid;gap:12px}.mob{display:none!important}}
-@media(min-width:1320px){.app{grid-template-columns:minmax(0,370px) minmax(0,1fr) minmax(0,360px);grid-template-areas:"c1 c2 c3" "h h h";grid-template-rows:auto auto}.c3{position:sticky;top:76px}#glist{max-height:calc(100vh - 300px);overflow:auto}}
+@media(min-width:1320px){.app{grid-template-columns:minmax(0,370px) minmax(0,1fr) minmax(0,360px);grid-template-areas:"c1 c2 c3" "h h h";grid-template-rows:auto auto}.c3{align-self:stretch}.c3>#gastos{position:sticky;top:76px}#glist{max-height:calc(100vh - 300px);overflow:auto}}
 </style>
 <main class="app">
 <div class="col c1">
@@ -90,7 +90,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 <style>
 .pend{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--g) 40%,var(--line));background:var(--gs);color:var(--ink);font-weight:600;text-align:start}
 .pend::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--g);flex:none}
-.acct{margin:4px 6px 0;font-size:14px;color:var(--mute)}.langr{display:inline-flex;align-items:center;gap:8px;margin:6px 0}.langr select{font-size:16px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px;color:var(--ink)}.acct button{border:0;background:none;color:var(--gt);font-weight:500;min-height:44px;padding:0 4px}
+.acct{margin:4px 0 0;font-size:14px;color:var(--mute)}.acct .group{margin-bottom:8px}.acct .arow{min-height:48px}.acct .arow .em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.acct .out{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 16px;margin:0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:16px;color:var(--r);cursor:pointer}.acct .arow.langr{display:flex;margin:0}.acct .langr select{min-width:132px}.acct .vl{display:block;margin:0 6px;font-size:12.5px;line-height:1.5}.langr{display:inline-flex;align-items:center;gap:8px;margin:6px 0}.langr select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px;color:var(--ink)}.acct button{border:0;background:none;color:var(--gt);font-weight:500;min-height:44px;padding:0 4px}
 .login{position:fixed;inset:0;z-index:80;background:#fff;display:grid;place-items:center;padding:24px}
 .login>div{display:grid;justify-items:center;gap:14px;text-align:center;max-width:340px}
 .login .logo{width:72px;height:72px;border-radius:20px}.login .logo svg{width:40px;height:40px}
@@ -181,7 +181,7 @@ button.it:active,.itm:active,button.row:active,.crow:active,.addrow:active{backg
 .bank-h{display:flex;align-items:center;gap:12px}.bank-h .t b{display:flex;align-items:center;gap:6px}
 .bank .t small{display:flex;align-items:center;gap:6px}
 .bico{width:36px;height:36px;border-radius:10px;background:var(--gs);color:var(--gt);display:grid;place-items:center;flex:none}.bico svg{width:21px;height:21px}
-.ofb{font-size:11.5px;font-weight:600;color:var(--gt);background:var(--gs);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.ofb{font-size:12px;font-weight:600;color:var(--gt);background:var(--gs);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g);flex:none;margin-inline-end:5px;vertical-align:1px}.bank .dot{margin:0}.dot.warn{background:#ff9f0a}.dot.bad{background:#ff3b30}
 .bank-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .bank-b>span>span{display:block;font-size:13px;color:var(--mute)}.bank-b b{display:block;font-size:clamp(19px,5.6vw,23px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
@@ -195,10 +195,10 @@ button.btx:active{background:var(--fill)}.btx .t b{font-size:15px}.bx{display:gr
 .tag{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;white-space:nowrap}.tag.ok{color:var(--gt);background:var(--gs)}.tag.new{color:var(--o);background:#fff2e0}.tag.mu{color:var(--mute);background:var(--fill)}
 a.btn{text-decoration:none}
 .wi{align-items:flex-start}.wi .ico{margin-top:2px}.wico{background:#efe9ff;color:#7b4ddb}
-.wn{color:inherit;text-decoration:none;display:block}.wn b{color:var(--gt);text-decoration:underline;text-decoration-color:rgba(26,127,55,.35);text-underline-offset:3px}
-.wtop{display:inline-block;font-size:12px;font-weight:600;color:#7b4ddb;background:#efe9ff;border-radius:6px;padding:0 6px;margin-top:3px}
-.wsg{display:block;margin-top:3px;line-height:1.35;white-space:normal}.wsg.ok{color:var(--gt)}.wsg.warn{color:var(--o)}.wsg.plan{color:var(--blue,#0a6cff)}.wsg.bad{color:var(--r)}
-.wv{display:flex;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;padding:6px 0 6px 8px;flex:none;cursor:pointer}.wv .a{font-weight:600}
+.wn{color:inherit;text-decoration:none;display:block;padding:12px 0;margin:-12px 0}.wn b{color:var(--gt);text-decoration:underline;text-decoration-color:rgba(30,122,53,.35);text-underline-offset:3px}
+.wtop{justify-self:start;width:max-content;display:inline-block;font-size:12px;font-weight:600;color:#7b4ddb;background:#efe9ff;border-radius:6px;padding:0 6px;margin-top:3px}
+.wsg{display:block;margin-top:4px;line-height:1.35;white-space:normal;color:#48484a}.wsg::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px;vertical-align:1px;background:var(--dim)}.wsg.ok::before{background:var(--g)}.wsg.warn::before{background:#ff9f0a}.wsg.plan::before{background:#0a84ff}.wsg.bad::before{background:#ff3b30}
+.wv{display:flex;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;padding:0 0 0 10px;min-height:44px;min-width:44px;justify-content:flex-end;flex:none;cursor:pointer}.wv .a{font-weight:600}
 .btn.wbuy{background:var(--btn);color:var(--btnt);width:100%;margin-bottom:10px}
 </style>
 <section class="view" id="renda" aria-label="Renda">
@@ -215,7 +215,7 @@ a.btn{text-decoration:none}
   <div class="sec"><h2>Cartão de crédito</h2></div>
   <div class="group" id="cardlist"></div>
   <p class="mute" style="margin:0 6px;font-size:14px">Fatura não é conta fixa: só entra no mês em que você tiver uma para pagar. Ela sai do que sobra porque precisa ser paga.</p>
-  <p class="acct" id="acct" hidden></p>
+  <div class="acct" id="acct" hidden></div>
 </section>
 </div>
 
@@ -294,7 +294,7 @@ tr.on td{background:var(--gs)}td.neg{color:var(--r)}td.pos{color:var(--gt)}tfoot
 .search svg{width:18px;height:18px;color:var(--mute);flex:none}
 .search input{flex:1;border:0;background:none;font-size:16px;min-height:44px;outline:none}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;padding:0 4px}.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;min-height:42px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px;font-weight:500;white-space:nowrap}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:15px;font-weight:500;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--btnt)}
 .dayh{display:flex;justify-content:space-between;gap:10px;padding:14px 16px 6px;font-size:13px;color:var(--mute);font-weight:600;border-top:1px solid var(--line)}
 .dayh:first-child{border-top:0}
@@ -580,8 +580,9 @@ function renderRenda(c){
   $('#invBox').innerHTML=`<div class="ch"><h2>Investimento</h2><b class="nw">${money(c.inv)}</b></div><div class="inv-r"><div class="step"><button data-inv="-5" aria-label="Diminuir 5%">−</button><input id="invIn" type="number" inputmode="numeric" min="0" max="100" step="1" value="${c.ip}" aria-label="Porcentagem do salário para investir"><span class="pc">%</span><button data-inv="5" aria-label="Aumentar 5%">+</button></div><span>do salário</span></div><p class="mute" style="margin:0;font-size:14px">Sai da conta antes da sobra. Só conta a renda do tipo Salário (${money(c.sal)} este mês).</p>`;
 }
 
-function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><span class="langr"><label for="langSel">Idioma</label> <select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></span><br><small>Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='27';
+function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
+  a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
+const APPV='29';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -899,7 +900,7 @@ function openWish(id){
   const f=$('#sheet');
   f.innerHTML=`<div class="grab"></div><div class="sh-top"><button type="button" class="link" data-close>Cancelar</button><h3>${it?'Editar item':'Novo item'}</h3><button class="link b" type="submit">Salvar</button></div>
   <label class="amt"><span>R$</span><input name="amount" inputmode="decimal" placeholder="0,00" aria-label="Valor"></label>
-  <div class="fg">${field('w-name','Nome','<input id="w-name" name="name" type="text" maxlength="80" placeholder="Ex.: Fone Bluetooth" autocomplete="off">')}${field('w-url','Link','<input id="w-url" name="url" type="url" inputmode="url" placeholder="Cole o link do produto ou do carrinho" autocomplete="off" autocapitalize="off" spellcheck="false">')}${swField('w-top','Prioridade','Aparece primeiro e tem preferência no planejamento','top')}</div>
+  <div class="fg">${field('w-name','Nome','<input id="w-name" name="name" type="text" maxlength="80" placeholder="Ex.: Fone Bluetooth" autocomplete="off">')}${field('w-url','Link','<input id="w-url" name="url" type="url" inputmode="url" placeholder="Cole o link aqui" autocomplete="off" autocapitalize="off" spellcheck="false">')}${swField('w-top','Prioridade','Aparece primeiro e tem preferência no planejamento','top')}</div>
   <p class="err" id="ferr" aria-live="polite"></p>${it?`<button type="button" class="btn wbuy" data-wbought>Comprei</button><button type="button" class="btn del" data-wdel>Apagar</button>`:''}`;
   const E=f.elements;E.amount.value=it&&it.price?String(it.price.toFixed(2)).replace('.',','):'';E.name.value=it?.name||'';E.url.value=it?.url||'';E.top.checked=!!it?.top;
   const fit=()=>{E.amount.style.width=Math.max(4,E.amount.value.length)+.6+'ch'};E.amount.addEventListener('input',fit);fit();

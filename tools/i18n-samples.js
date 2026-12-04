@@ -229,6 +229,7 @@ module.exports = {
     ['Com a renda e as contas de hoje não sobra para isso.', 'With your current income and bills, there is nothing left for this.', 'Con tus ingresos y cuentas actuales no sobra para esto.'],
     ['Planeje: separando R$ 120,10 por mês, dá para comprar em março de 2027.', 'Plan: setting aside R$ 120,10 a month, you can buy it in março 2027.', 'Planifica: apartando R$ 120,10 al mes, puedes comprarlo en março de 2027.'],
     ['Editar item', 'Edit item', 'Editar artículo'],
+    ['Conta', 'Account', 'Cuenta'], ['Cole o link aqui', 'Paste the link here', 'Pega el enlace aquí'],
     ['Gasto até agora', 'Spent so far', 'Gastado hasta ahora'], ['Gasto no mês', 'Spent this month', 'Gastado en el mes'], ['para gastar no mês', 'to spend this month', 'para gastar en el mes'],
     ['Barbearia: 2 de 4 pagos', 'Barbearia: 2 of 4 paid', 'Barbearia: 2 de 4 pagados'],
   ],
