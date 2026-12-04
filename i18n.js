@@ -4,9 +4,18 @@
 // números e datas no lugar. Nomes que você digitou ficam como estão.
 (function () {
   const devLang = (navigator.languages && navigator.languages[0]) || navigator.language || 'pt-BR';
-  try { localStorage.removeItem('fin:lang'); } catch (e) {}
-  window.FIN_DEVLANG = devLang;
-  const code = String(devLang).toLowerCase();
+  // No iPhone, o app da tela inicial não recebe o idioma do Safari. Por isso o Safari deixa o idioma
+  // no endereço (?lang=) e no manifest (start_url): o ícone abre sempre no idioma de quando foi adicionado.
+  const qs = new URLSearchParams(location.search), qLang = (qs.get('lang') || '').toLowerCase();
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  let stored = null; try { localStorage.removeItem('fin:lang'); stored = localStorage.getItem('fin:lang-app'); } catch (e) {}
+  let src = devLang;
+  if (standalone) {
+    if (/^(pt|en|es)$/.test(qLang)) { src = qLang; try { localStorage.setItem('fin:lang-app', qLang); } catch (e) {} }
+    else if (stored) src = stored;
+  }
+  window.FIN_DEVLANG = devLang + (src !== devLang ? ' · app: ' + src : '');
+  const code = String(src).toLowerCase();
   const LANG = code.startsWith('pt') ? 'pt' : code.startsWith('es') ? 'es' : 'en';
   window.FIN_LANG = LANG;
 
@@ -44,6 +53,9 @@
     return { out, toks };
   }
   window.__finTpl = tpl;
+  if (!standalone) { // no navegador: guarda o idioma no endereço, para o ícone da tela inicial herdar
+    try { if (qs.get('lang') !== LANG) { qs.set('lang', LANG); history.replaceState(history.state, '', location.pathname + '?' + qs.toString() + location.hash); } } catch (e) {}
+  }
   if (LANG === 'pt') return;
 
   const D = (window.FIN_I18N && window.FIN_I18N[LANG]) || {};

@@ -3,7 +3,7 @@
   "short_name": "Finances",
   "description": "Monthly expenses, income and bills, with your bank statement.",
   "lang": "en-US",
-  "start_url": "./",
+  "start_url": "./?lang=en",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
