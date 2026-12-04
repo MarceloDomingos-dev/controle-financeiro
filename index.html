@@ -582,7 +582,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='29';
+const APPV='30';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -1154,6 +1154,12 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='langSel'){try
   if(t.dataset&&t.dataset.mk&&IMP){IMP.months[t.dataset.mk].on=t.checked;renderImport()}});
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderGastos(CUR)});
 $('#sheet').addEventListener('submit',submitSheet);
+// No app da tela inicial do iPhone, os links da lista abrem direto no Safari (x-safari-https://).
+// Se o Safari não abrir, oferece abrir o link ali mesmo.
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.wn');if(!a||navigator.standalone!==true)return;
+  const url=a.href;if(!/^https?:\/\//i.test(url))return;e.preventDefault();let gone=false;const mark=()=>{gone=true};
+  document.addEventListener('visibilitychange',mark,{once:true});addEventListener('pagehide',mark,{once:true});addEventListener('blur',mark,{once:true});
+  location.href='x-safari-'+url;setTimeout(()=>{if(!gone&&document.visibilityState==='visible')toast('Não consegui abrir no Safari',()=>window.open(url,'_blank','noopener'),'Abrir aqui')},1500)},true);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoMonth()});
 // Tradução dos textos que você digita (Workers AI no servidor). Chamada pelo i18n.js quando o aparelho não está em português.
 window.FIN_TRANSLATE=async(texts,target)=>{const cfg=window.FIN_CONFIG;if(!S.user||!cfg||!cfg.worker)return null;
