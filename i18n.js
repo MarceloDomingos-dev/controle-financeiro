@@ -47,7 +47,7 @@
   const D = (window.FIN_I18N && window.FIN_I18N[LANG]) || {};
   const RULES = (D.__rules || []).map(([p, r]) => [new RegExp(p), r]);
   // Textos que você digita (descrições, nomes de contas e rendas): traduzidos pelo servidor e guardados neste aparelho.
-  const UTK = 'fin:ut:' + LANG; let UT = {};
+  const UTK = 'fin:ut2:' + LANG; try { localStorage.removeItem('fin:ut:' + LANG); } catch (e) {} let UT = {};
   try { UT = JSON.parse(localStorage.getItem(UTK) || '{}') || {}; } catch (e) { UT = {}; }
   const OUTV = new Set(Object.values(UT)), pend = new Set(), tried = new Set(), utNodes = new Set();
   let utT = 0, waits = 0;

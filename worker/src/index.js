@@ -130,8 +130,30 @@ async function sync(url, env) {
   };
 }
 // Tradução das descrições que o usuário digita (português -> idioma do aparelho), com o Workers AI.
-const AI_MODEL = '@cf/meta/m2m100-1.2b';
+// Primeiro um modelo de linguagem com contexto de app de finanças (mantém marcas e nomes);
+// se a resposta não vier num formato válido, cai para o modelo de tradução direta.
+const LLM = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const MT = '@cf/meta/m2m100-1.2b';
 const LANG_NAME = { pt: 'portuguese', en: 'english', es: 'spanish' };
+const TARGET_LABEL = { en: 'English', es: 'Spanish (Spain/Latin America neutral)' };
+function promptFor(target) {
+  return `You translate short labels typed by a Brazilian user in a personal budgeting app from Brazilian Portuguese to ${TARGET_LABEL[target]}.
+The labels are expense descriptions, fixed bill names and income names.
+Rules:
+- Translate naturally and concisely, as a label (no articles at the start unless natural, no extra words, no explanations).
+- Keep brand, company, product and people names unchanged (Spotify, Claude, Uber, Inter, XP, Sofia, Pix, 5G, Wifi...).
+- Keep numbers, money values, dashes and punctuation.
+- If a label is only a proper name, return it unchanged.
+Examples to English: "Ingresso da formatura" -> "Graduation ticket"; "Salário do estágio" -> "Internship salary"; "Academia" -> "Gym"; "Barbearia" -> "Barbershop"; "Cartão XP" -> "XP card"; "Mesada" -> "Allowance"; "Uber – culto ecumênico" -> "Uber – interfaith service"; "Taxa de entrega – celular da Sofia" -> "Delivery fee – Sofia's phone"; "Saldo que veio de novembro" -> "Balance carried from November"; "Presente pro irmão da Sofia" -> "Gift for Sofia's brother".
+Answer ONLY with a JSON array of strings: the translations in the same order and the same length as the input array.`;
+}
+function parseArray(r, n) {
+  let txt = r && (typeof r.response === 'string' ? r.response : r.response != null ? JSON.stringify(r.response) : '');
+  if (Array.isArray(r && r.response)) return r.response.length === n ? r.response.map(String) : null;
+  const m = String(txt || '').match(/\[[\s\S]*\]/);
+  if (!m) return null;
+  try { const a = JSON.parse(m[0]); return Array.isArray(a) && a.length === n && a.every(x => typeof x === 'string') ? a : null; } catch (e) { return null; }
+}
 async function translate(req, env) {
   if (!env.AI) throw new Error('tradução não configurada no servidor');
   const body = await req.json().catch(() => ({}));
@@ -139,11 +161,18 @@ async function translate(req, env) {
   if (!target) return { error: 'idioma inválido' };
   const texts = [...new Set((Array.isArray(body.texts) ? body.texts : []).filter(t => typeof t === 'string' && t.trim()))].slice(0, 40).map(t => t.slice(0, 200));
   const out = {};
-  await Promise.all(texts.map(async t => {
+  if (!texts.length) return { translations: out };
+  try {
+    const r = await env.AI.run(LLM, { messages: [{ role: 'system', content: promptFor(target) }, { role: 'user', content: JSON.stringify(texts) }], max_tokens: 1500, temperature: 0.1 });
+    const arr = parseArray(r, texts.length);
+    if (arr) texts.forEach((t, i) => { const v = String(arr[i] || '').trim(); if (v) out[t] = v; });
+  } catch (e) { /* cai para o tradutor direto */ }
+  const left = texts.filter(t => out[t] == null);
+  await Promise.all(left.map(async t => {
     try {
-      let r = await env.AI.run(AI_MODEL, { text: t, source_lang: 'pt', target_lang: target });
+      let r = await env.AI.run(MT, { text: t, source_lang: 'pt', target_lang: target });
       let v = r && r.translated_text;
-      if (!v) { r = await env.AI.run(AI_MODEL, { text: t, source_lang: LANG_NAME.pt, target_lang: LANG_NAME[target] }); v = r && r.translated_text; }
+      if (!v) { r = await env.AI.run(MT, { text: t, source_lang: LANG_NAME.pt, target_lang: LANG_NAME[target] }); v = r && r.translated_text; }
       if (v && String(v).trim()) out[t] = String(v).trim();
     } catch (e) { /* segue sem essa */ }
   }));
