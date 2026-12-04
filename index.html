@@ -566,7 +566,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='9';
+const APPV='10';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -660,7 +660,7 @@ function onSnap(snap){
 }
 
 let toastT=0,undoFn=null;
-function toast(msg,undo){const t=$('#toast');$('#toastT').textContent=msg;undoFn=undo||null;$('#toastB').hidden=!undo;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;undoFn=null},undo?6000:3200)}
+function toast(msg,undo,lab){const t=$('#toast');$('#toastT').textContent=msg;undoFn=undo||null;$('#toastB').hidden=!undo;$('#toastB').textContent=lab||'Desfazer';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;undoFn=null},undo?6000:3200)}
 
 
 const normS=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
@@ -1031,6 +1031,17 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='invIn')setInv
   if(t.dataset&&t.dataset.mk&&IMP){IMP.months[t.dataset.mk].on=t.checked;renderImport()}});
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderGastos(CUR)});
 $('#sheet').addEventListener('submit',submitSheet);
+// Segurar o dedo num valor: oferece copiar (para colar no Pix)
+let lpT=0,lpFired=false,lpXY=null;
+function moneyAt(t){for(let el=t;el&&el!==document.body;el=el.parentElement){if(el.id==='toast')return null;const m=(el.textContent||'').match(/R\$\s?−?-?[\d.]+,\d{2}/g);if(m)return m[0]}return null}
+async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast('Copiado: '+t)}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e2){}ta.remove();toast(ok?'Copiado: '+t:'Não consegui copiar')}}
+document.addEventListener('pointerdown',e=>{lpFired=false;clearTimeout(lpT);if(e.button>0||e.target.closest('input,textarea,select,#toast'))return;lpXY=[e.clientX,e.clientY];
+  lpT=setTimeout(()=>{const v=moneyAt(e.target);if(!v)return;lpFired=true;const num=v.replace(/R\$\s?/,'');try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}toast(`Copiar ${num}?`,()=>copyTxt(num),'Copiar')},500)},{passive:true});
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),{passive:true,capture:true}));
+document.addEventListener('pointermove',e=>{if(lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10)clearTimeout(lpT)},{passive:true});
+document.addEventListener('click',e=>{if(lpFired&&!e.target.closest('#toast')){lpFired=false;e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
+
 $('#sync').addEventListener('click',()=>toast($('#sync').title||''));
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH)closeSheet()});
