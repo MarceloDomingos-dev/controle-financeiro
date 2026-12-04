@@ -57,6 +57,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .btn.alt{background:var(--fill);color:var(--ink)}.btn.del{background:none;color:var(--r);width:100%}.btn svg{width:18px;height:18px}
 .top .btn{display:none}.wide{width:100%}.small{font-size:13px}
 @media(max-width:430px){.sync[data-s=ok] span,.sync[data-s=saving] span,.sync[data-s=loading] span{display:none}}
+.top .btn{white-space:nowrap;flex:none}.btn svg{flex:none}@media(min-width:1000px){.top .right{flex:1 0 auto}.mon .ib{flex:none}}@media(min-width:1000px) and (max-width:1199px){.sync span{display:none}.top .btn{padding:0 14px}}
 @media(min-width:1000px){.brand{display:flex;flex:1}.mon{margin:0}.right{flex:1;justify-content:flex-end}.top .btn{display:inline-flex}}
 </style>
 <header class="top"><div class="top-in">
@@ -76,7 +77,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 <style>
 .app{max-width:640px;margin:0 auto;padding:14px max(4vw,16px,env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom)) max(4vw,16px,env(safe-area-inset-left));display:grid;gap:16px}
 .col{display:contents}.view,.stack{display:grid;gap:16px;align-content:start}
-.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;margin-bottom:-6px;min-height:44px}
+.sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:0 4px;margin-bottom:-6px;min-height:44px}.sec>.nw{white-space:normal;text-align:end;margin-inline-start:auto}
 .link{border:0;background:none;color:var(--gt);font-weight:500;min-height:44px;padding:0 4px;white-space:nowrap}
 @media(max-width:999px){.view{display:none}body[data-tab=home] #home,body[data-tab=gastos] #gastos,body[data-tab=graf] #graf,body[data-tab=mes] #renda,body[data-tab=mes] #contas{display:grid}.desk{display:none!important}}
 #renda,#contas{scroll-margin-top:calc(env(safe-area-inset-top) + 76px)}
@@ -104,7 +105,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .prg{fill:none;stroke:var(--rc);stroke-width:18;stroke-linecap:round;transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1),stroke .5s,opacity .3s}
 .mk{fill:#fff;stroke:var(--ink);stroke-width:3}
 .rc{position:absolute;inset:0;display:grid;place-content:center;gap:1px}
-.rc span,.rc small{font-size:14px;color:var(--mute);white-space:nowrap}
+.rc span,.rc small{font-size:14px;color:var(--mute);white-space:nowrap}.rc small{white-space:normal;line-height:1.25;max-width:9.5em;justify-self:center;text-align:center}
 .rc b{font-size:clamp(22px,7.4vw,29px);font-weight:700;letter-spacing:-.025em;white-space:nowrap;line-height:1.15}
 .pill{display:inline-block;padding:5px 13px;border-radius:99px;background:color-mix(in srgb,var(--rc) 15%,#fff);color:var(--pc);font-weight:600;font-size:15px}
 .hero p{margin:8px auto 0;font-size:15px;line-height:1.4;max-width:34ch}
@@ -154,7 +155,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 button.it:active,.itm:active,button.row:active,.crow:active,.addrow:active{background:var(--fill)}
 .btn:active,.chip:active,.ib:active,.tg:active,.link:active,.tabs button:active{opacity:.55}
 .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;color:#fff}.ico svg{width:20px;height:20px}
-.t{flex:1;display:grid;line-height:1.3}.t b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t small{font-size:13px;color:var(--mute)}
+.t{flex:1;display:grid;line-height:1.3}.t b{font-weight:500;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere;line-height:1.25}.t small{font-size:13px;color:var(--mute)}
 .a{white-space:nowrap;font-weight:600}.a.mu{color:var(--mute);font-weight:500}
 .itm{flex:1;display:flex;align-items:center;gap:12px;border:0;background:none;text-align:start;min-height:52px;padding:0;border-radius:10px}
 .tg{width:44px;height:44px;margin:0 -6px 0 -10px;border:0;background:none;display:grid;place-items:center;flex:none}
@@ -230,7 +231,7 @@ a.btn{text-decoration:none}
 .crow .cp{grid-column:2/4;height:5px;border-radius:5px;background:var(--fill);overflow:hidden}.crow .cp i{display:block;height:100%;border-radius:5px}
 .wrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:8px 0}
 .wrow .wl{font-weight:500;white-space:nowrap}.wrow .wv{text-align:end;font-size:14px;color:var(--mute);white-space:nowrap}.wrow .bar{grid-column:1/-1;margin-top:4px}
-.wrow.cur .wl::after{content:"agora";font-size:12.5px;font-weight:600;color:var(--gt);background:var(--gs);border-radius:6px;padding:1px 6px;margin-inline-start:8px}
+.nowb{font-size:12.5px;font-weight:600;color:var(--gt);background:var(--gs);border-radius:6px;padding:1px 6px;margin-inline-start:8px}
 .wrow.fut{opacity:.55}
 .ax{fill:var(--mute);font-size:13px}.gl{stroke:var(--line);stroke-width:1}.ln{stroke:var(--g);stroke-width:2.6;fill:none;stroke-linejoin:round;stroke-linecap:round}
 .ar{fill:var(--g);opacity:.13}.idl{stroke:var(--dim);stroke-width:2;stroke-dasharray:5 5;fill:none}.tm{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 4;opacity:.45}
@@ -552,7 +553,7 @@ function renderGraf(c){
   const da=daily(c),fr=Math.max(c.sobra,0);
   $('#weeks').innerHTML=weeksOf(S.month).map(w=>{let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];const o=fr/c.dim*(w.b-w.a+1),r=o>0?g/o:(g>0?2:0);
     const cur=c.phase==='now'&&c.day>=w.a&&c.day<=w.b,fut=c.phase==='future'||(c.phase==='now'&&w.a>c.day);
-    return`<div class="wrow${cur?' cur':''}${fut?' fut':''}"><span class="wl">${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}</span><span class="wv">${money(g)} / ${money(o)}</span><div class="bar"><i class="${r>1?'bad':r>.9?'warn':''}" style="width:${(Math.min(r,1)*100).toFixed(1)}%"></i></div></div>`}).join('');
+    return`<div class="wrow${cur?' cur':''}${fut?' fut':''}"><span class="wl">${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}${cur?'<span class="nowb">agora</span>':''}</span><span class="wv">${money(g)} / ${money(o)}</span><div class="bar"><i class="${r>1?'bad':r>.9?'warn':''}" style="width:${(Math.min(r,1)*100).toFixed(1)}%"></i></div></div>`}).join('');
   const ks=keys();let cum=0,rows='',T={p:0,f:0,c:0,i:0,g:0,d:0};
   for(const k of ks){const x=calc(k);cum+=x.inv;T.p+=x.prev;T.f+=x.fix;T.c+=x.card;T.i+=x.inv;T.g+=x.gasto;T.d+=x.disp;
     rows+=`<tr class="${k===S.month?'on':''}"><td><button class="link" data-month="${k}">${label(k)}</button></td><td>${money(x.prev)}</td><td>${money(x.fix)}</td><td>${money(x.card)}</td><td>${money(x.inv)}</td><td>${money(x.gasto)}</td><td class="${x.disp<0?'neg':'pos'}">${money(x.disp)}</td><td>${money(cum)}</td></tr>`}
@@ -568,7 +569,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='20';
+const APPV='22';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);

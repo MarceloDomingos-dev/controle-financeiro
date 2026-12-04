@@ -4,6 +4,8 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 global.window = {};
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'pt-BR' }, configurable: true });
+global.location = { search: '', pathname: '/', hash: '' }; global.history = { state: null, replaceState() {} };
+global.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
 eval(fs.readFileSync(path.join(root, 'i18n.js'), 'utf8'));
 const tpl = window.__finTpl;
 const S = require('./i18n-samples.js');
