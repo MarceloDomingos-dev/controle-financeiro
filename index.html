@@ -99,14 +99,14 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .hero{--rc:var(--g);--rt:#e2f6e7;--pc:var(--gt);--tint:#f0fbf3;border-radius:24px;padding:22px 20px 20px;background:linear-gradient(180deg,var(--tint),#fff 58%);border:1px solid var(--line);box-shadow:var(--sh);display:grid;justify-items:center;gap:12px;text-align:center}
 .hero[data-k=warn]{--rc:#ff9f0a;--rt:#ffeed6;--pc:var(--o);--tint:#fff7ec}
 .hero[data-k=bad]{--rc:#ff3b30;--rt:#ffe1df;--pc:var(--r);--tint:#fff2f1}
-.ring{position:relative;width:min(224px,64vw);aspect-ratio:1}
+.ring{position:relative;width:min(224px,64vw);aspect-ratio:1;container-type:inline-size}
 .ring svg{position:absolute;inset:0;width:100%;height:100%}
 .trk{fill:none;stroke:var(--rt);stroke-width:18;transition:stroke .5s}
 .prg{fill:none;stroke:var(--rc);stroke-width:18;stroke-linecap:round;transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1),stroke .5s,opacity .3s}
 .mk{fill:#fff;stroke:var(--ink);stroke-width:3}
 .rc{position:absolute;inset:0;display:grid;place-content:center;gap:1px}
 .rc span,.rc small{font-size:14px;color:var(--mute);white-space:nowrap}.rc small{white-space:normal;line-height:1.25;max-width:9.5em;justify-self:center;text-align:center}
-.rc b{font-size:clamp(22px,7.4vw,29px);font-weight:700;letter-spacing:-.025em;white-space:nowrap;line-height:1.15}
+.rc b{font-size:clamp(18px,11.6cqi,27px);font-weight:700;letter-spacing:-.025em;white-space:nowrap;line-height:1.15;justify-self:center}
 .pill{display:inline-block;padding:5px 13px;border-radius:99px;background:color-mix(in srgb,var(--rc) 15%,#fff);color:var(--pc);font-weight:600;font-size:15px}
 .hero p{margin:8px auto 0;font-size:15px;line-height:1.4;max-width:34ch}
 .lg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-top:8px}
@@ -483,6 +483,10 @@ function render(){
   renderHome(c);renderGastos(c);renderGraf(c);renderRenda(c);renderContas(c);drawAll();
 }
 
+// O valor do anel ocupa no máximo ~64% da largura do círculo; valores compridos diminuem a fonte.
+function fitRing(){const b=$('#hV'),r=b&&b.closest('.ring');if(!r||!r.clientWidth)return;b.style.fontSize='';
+  const max=r.clientWidth*.64;let fs=parseFloat(getComputedStyle(b).fontSize)||24;let n=0;while(b.scrollWidth>max&&fs>13&&n++<30){fs-=.5;b.style.fontSize=fs+'px'}}
+addEventListener('resize',()=>fitRing());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitRing());
 function renderHome(c){
   const doc=S.docs[S.month],setup=$('#setup'),showSetup=S.loaded&&!doc;
   $('#hero').hidden=showSetup;setup.hidden=!showSetup;$('#homeBody').hidden=!S.loaded||showSetup;
@@ -497,7 +501,7 @@ function renderHome(c){
   const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#hLg').hidden=!showMk;
   if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
-  const v=money(c.phase==='past'?Math.abs(c.disp):c.disp),hv=$('#hV');hv.textContent=v;hv.style.fontSize=v.length>12?'22px':'';
+  const v=money(c.phase==='past'?Math.abs(c.disp):c.disp),hv=$('#hV');hv.textContent=v;fitRing();
   $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
@@ -569,7 +573,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='22';
+const APPV='23';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
