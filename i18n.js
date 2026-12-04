@@ -3,8 +3,10 @@
 // ("Faltam {0} dias") e é trocada pela versão do idioma, mantendo valores,
 // números e datas no lugar. Nomes que você digitou ficam como estão.
 (function () {
-  const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'pt-BR';
-  const code = String(nav).toLowerCase();
+  const devLang = (navigator.languages && navigator.languages[0]) || navigator.language || 'pt-BR';
+  let pref = 'auto'; try { pref = localStorage.getItem('fin:lang') || 'auto'; } catch (e) {}
+  window.FIN_DEVLANG = devLang; window.FIN_LANGPREF = pref;
+  const code = String(pref !== 'auto' ? pref : devLang).toLowerCase();
   const LANG = code.startsWith('pt') ? 'pt' : code.startsWith('es') ? 'es' : 'en';
   window.FIN_LANG = LANG;
 

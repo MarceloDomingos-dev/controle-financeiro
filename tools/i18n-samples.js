@@ -4,7 +4,9 @@
 // Gere o dicionário com: node tools/build-i18n.js
 module.exports = {
   appName: ['Finanças', 'Finances', 'Finanzas'],
-  rules: [ // [regex no texto em português, inglês, espanhol]; $1 é traduzido se der
+  rules: [
+    ['^Idioma do aparelho: (.+)$', 'Device language: $1', 'Idioma del dispositivo: $1'],
+    // [regex no texto em português, inglês, espanhol]; $1 é traduzido se der
     ['^Marcar como paga: (.+)$', 'Mark as paid: $1', 'Marcar como pagada: $1'],
     ['^Marcar como não paga: (.+)$', 'Mark as unpaid: $1', 'Marcar como no pagada: $1'],
     ['^Marcar como recebido: (.+)$', 'Mark as received: $1', 'Marcar como recibido: $1'],
@@ -206,6 +208,7 @@ module.exports = {
     ['Somente leitura: não foi possível salvar.', 'Read-only: could not save.', 'Solo lectura: no se pudo guardar.'],
     ['Copiar 812,53?', 'Copy 812,53?', '¿Copiar 812,53?'], ['Não consegui copiar', 'Could not copy', 'No pude copiar'],
     ['Janeiro 2027 começou: rendas e contas fixas já estão no mês', 'Janeiro 2027 has started: income and fixed bills are already in the month', 'Janeiro 2027 empezó: los ingresos y las cuentas fijas ya están en el mes'],
+    ['Idioma', 'Language', 'Idioma'], ['Automático', 'Automatic', 'Automático'],
     ['Gasto até agora', 'Spent so far', 'Gastado hasta ahora'], ['Gasto no mês', 'Spent this month', 'Gastado en el mes'], ['para gastar no mês', 'to spend this month', 'para gastar en el mes'],
     ['Barbearia: 2 de 4 pagos', 'Barbearia: 2 of 4 paid', 'Barbearia: 2 de 4 pagados'],
   ],
