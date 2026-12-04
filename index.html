@@ -568,7 +568,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='15';
+const APPV='16';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -726,7 +726,7 @@ async function autoSync(force){
     touched.forEach(k=>save(k));PEND=q;if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
     else if(force)toast(q.length?`${q.length} ${q.length===1?'lançamento novo':'lançamentos novos'} para classificar`:'Nada novo no banco desde a última busca do Pluggy');
   }catch(e){if(force)toast('Não consegui falar com o banco agora')}
-  finally{BSYNC=false;carryUpdate();render();if(SH?.mode==='bank')renderBankSheet()}
+  finally{BSYNC=false;carryUpdate();reconcileMan();render();if(SH?.mode==='bank')renderBankSheet()}
 }
 // ---- Open Finance: cartão no início e folha com saldo, extrato e conexão ----
 const BANKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7"/><path d="M3.5 20h17"/></svg>';
@@ -810,10 +810,21 @@ function openBankNew(h){
 // ---- Virada do mês automática ----
 // No mês novo, o app monta o mês sozinho (rendas e contas fixas do mês anterior) e lança
 // o saldo que sobrou na conta, calculado pelo Open Finance: saldo de hoje − movimentações deste mês.
+// Quantos pagamentos desta conta o banco já mostrou neste mês (lançamentos reconhecidos pela regra da conta).
+function bankPaidCount(k,b){
+  if(!BANK||!S.docs[k])return 0;const seen=new Set(S.docs[k].seen);
+  return (BANK.txs||[]).filter(t=>t.date.slice(0,7)===k&&t.v<0&&(seen.has(t.h)||seen.has(fpOf(t)))).filter(t=>{const r=ruleFor(t);return r&&r.kind==='bill'&&normS(r.bill)===normS(b.name)}).length;
+}
+// Marcação à mão que o banco já confirmou não fica esperando confirmação.
+function reconcileMan(){
+  const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK)return;let ch=false;
+  for(const b of d.bills){if(!(b.man>0))continue;const m=Math.max(0,Math.min(b.man,b.paidN-bankPaidCount(tk,b)));if(m!==b.man){b.man=m;ch=true}}
+  if(ch){save(tk);render()}
+}
 function autoMonth(){
   if(!S.loaded||S.ro)return;const tk=keyOf(new Date());
   if(!S.docs[tk]&&prevKey(tk)){ensure(tk,'copy');save(tk);toast(`${label(tk)} começou: rendas e contas fixas já estão no mês`)}
-  carryUpdate();
+  carryUpdate();reconcileMan();
 }
 function carryUpdate(){
   const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK||!(BANK.accounts||[]).length)return;
@@ -982,7 +993,7 @@ function toggle(kind,id){
   if(!it.track)return;const before=it.paidN,manB=it.man||0;
   it.paidN=it.parts>1?(it.paidN<it.parts?it.paidN+1:0):(it.paid?0:1);it.paid=it.paidN>=it.parts;
   // marcado à mão: quando o pagamento aparecer no banco, ele confirma este em vez de contar de novo
-  it.man=it.paidN>before?Math.min(it.paidN,manB+1):Math.min(manB,it.paidN);save(S.month);render();
+  it.man=it.paidN>before?Math.max(0,Math.min(it.paidN,manB+1,it.paidN-bankPaidCount(S.month,it))):Math.min(manB,it.paidN);save(S.month);render();
   if(it.parts>1){const k=S.month;toast(`${it.name}: ${it.paidN} de ${it.parts} pagos`,()=>{const x=S.docs[k]?.bills.find(b=>b.id===id);if(x){x.paidN=before;x.paid=before>=x.parts;x.man=manB;save(k);render()}})}
 }
 function setInv(v){if(!S.loaded||S.ro)return;v=Math.max(0,Math.min(100,Math.round(+v||0)));const d=ensure(S.month);if(d.investPct===v){render();return}d.investPct=v;save(S.month);render()}
