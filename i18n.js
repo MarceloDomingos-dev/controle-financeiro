@@ -4,9 +4,9 @@
 // números e datas no lugar. Nomes que você digitou ficam como estão.
 (function () {
   const devLang = (navigator.languages && navigator.languages[0]) || navigator.language || 'pt-BR';
-  let pref = 'auto'; try { pref = localStorage.getItem('fin:lang') || 'auto'; } catch (e) {}
-  window.FIN_DEVLANG = devLang; window.FIN_LANGPREF = pref;
-  const code = String(pref !== 'auto' ? pref : devLang).toLowerCase();
+  try { localStorage.removeItem('fin:lang'); } catch (e) {}
+  window.FIN_DEVLANG = devLang;
+  const code = String(devLang).toLowerCase();
   const LANG = code.startsWith('pt') ? 'pt' : code.startsWith('es') ? 'es' : 'en';
   window.FIN_LANG = LANG;
 
