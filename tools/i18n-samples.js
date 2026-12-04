@@ -205,6 +205,7 @@ module.exports = {
     ['Não consegui salvar neste aparelho.', 'Could not save on this device.', 'No pude guardar en este dispositivo.'], ['O espaço de armazenamento acabou.', 'Storage is full.', 'Se acabó el espacio de almacenamiento.'],
     ['Somente leitura: não foi possível salvar.', 'Read-only: could not save.', 'Solo lectura: no se pudo guardar.'],
     ['Copiar 812,53?', 'Copy 812,53?', '¿Copiar 812,53?'], ['Não consegui copiar', 'Could not copy', 'No pude copiar'],
+    ['Janeiro 2027 começou: rendas e contas fixas já estão no mês', 'Janeiro 2027 has started: income and fixed bills are already in the month', 'Janeiro 2027 empezó: los ingresos y las cuentas fijas ya están en el mes'],
     ['Gasto até agora', 'Spent so far', 'Gastado hasta ahora'], ['Gasto no mês', 'Spent this month', 'Gastado en el mes'], ['para gastar no mês', 'to spend this month', 'para gastar en el mes'],
     ['Barbearia: 2 de 4 pagos', 'Barbearia: 2 of 4 paid', 'Barbearia: 2 de 4 pagados'],
   ],

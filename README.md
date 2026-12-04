@@ -41,3 +41,8 @@ Endpoint: `GET /sync?from=AAAA-MM-DD` com `Authorization: Bearer <token do Fireb
 - O código gera os textos em português e o `i18n.js` troca cada frase pela tradução, mantendo valores, números e datas no lugar. Dados que você digitou (nomes de gastos e contas) não são traduzidos.
 - Para mudar ou acrescentar uma tradução, edite `tools/i18n-samples.js` e rode `node tools/build-i18n.js`, que gera o `i18n-dict.js`.
 - Com o aparelho em inglês ou espanhol, as descrições e nomes que você digita em português também aparecem traduzidos. A tradução é feita pelo Workers AI no Worker (`POST /translate`, só com login) e fica guardada no aparelho. O texto salvo continua sendo o original em português.
+
+## Virada do mês
+
+- No primeiro acesso do mês novo, o app cria o mês sozinho com as rendas e contas fixas do mês anterior (tudo como não recebido e não pago; fatura de cartão e extras não são copiados).
+- O saldo que sobrou entra como "Saldo que veio de …", calculado pelo Open Finance (saldo atual − movimentações do mês), e se corrige sozinho a cada busca no banco. Se você editar esse valor à mão, ele para de se atualizar.

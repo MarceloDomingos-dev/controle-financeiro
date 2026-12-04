@@ -413,7 +413,7 @@ let DB=null,loadT=0,CUR=null;
 function norm(d){
   d=d&&typeof d==='object'?d:{};const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
   return{v:1,investPct:Number.isFinite(+d.investPct)?Math.max(0,Math.min(100,+d.investPct)):30,
-    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{})})),
+    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{}),...((i.carry==null?i.type==='extra'&&/^saldo que veio de/i.test(String(i.name||'')):i.carry)?{carry:true}:{})})),
     bills:A(d.bills).map((b,n)=>{const parts=Math.max(1,Math.min(31,Math.round(+b.parts)||1)),pn=b.paidN!=null&&Number.isFinite(+b.paidN)?Math.round(+b.paidN):(b.paid?parts:0),paidN=Math.max(0,Math.min(parts,pn));
       return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:+b.amount||0,day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0)),card:b.card==null?/cart[aã]o|fatura/i.test(String(b.name||'')):!!b.card}}),
     seen:Array.isArray(d.seen)?d.seen.filter(x=>typeof x==='string').slice(-4000):[],
@@ -568,7 +568,7 @@ function renderRenda(c){
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(S.user)a.innerHTML=`Conectado como ${esc(S.user.email||'')} · <button data-signout>Sair</button><br><small>Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='13';
+const APPV='14';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -726,7 +726,7 @@ async function autoSync(force){
     touched.forEach(k=>save(k));PEND=q;if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
     else if(force)toast(q.length?`${q.length} ${q.length===1?'lançamento novo':'lançamentos novos'} para classificar`:'Nada novo no banco desde a última busca do Pluggy');
   }catch(e){if(force)toast('Não consegui falar com o banco agora')}
-  finally{BSYNC=false;render();if(SH?.mode==='bank')renderBankSheet()}
+  finally{BSYNC=false;carryUpdate();render();if(SH?.mode==='bank')renderBankSheet()}
 }
 // ---- Open Finance: cartão no início e folha com saldo, extrato e conexão ----
 const BANKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7"/><path d="M3.5 20h17"/></svg>';
@@ -807,6 +807,24 @@ function openBankNew(h){
   const i=Math.max(0,list.findIndex(t=>t.h===h));list=[list[i],...list.filter((_,j)=>j!==i)];PEND=[];
   SH={mode:'import'};IMP={stage:'q',source:'bank',queue:list,i:0,auto:0,done:0,skip:0,sel:null};renderImport();$('#sheet').scrollTop=0;
 }
+// ---- Virada do mês automática ----
+// No mês novo, o app monta o mês sozinho (rendas e contas fixas do mês anterior) e lança
+// o saldo que sobrou na conta, calculado pelo Open Finance: saldo de hoje − movimentações deste mês.
+function autoMonth(){
+  if(!S.loaded||S.ro)return;const tk=keyOf(new Date());
+  if(!S.docs[tk]&&prevKey(tk)){ensure(tk,'copy');save(tk);toast(`${label(tk)} começou: rendas e contas fixas já estão no mês`)}
+  carryUpdate();
+}
+function carryUpdate(){
+  const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK||!(BANK.accounts||[]).length)return;
+  const from=addMonth(tk,-1)+'-01';if(!(BANK.txs||[]).some(t=>t.date<tk+'-01')&&BANK.txs.length)return; // snapshot antigo, sem o começo do mês
+  const moved=(BANK.txs||[]).filter(t=>t.date>=tk+'-01').reduce((a,t)=>a+t.v,0),start=Math.round((bankBal()-moved)*100)/100;
+  const pm=ym(addMonth(tk,-1))[1],name='Saldo que veio de '+MES[pm-1].toLowerCase();
+  let i=d.incomes.find(x=>x.carry);
+  if(!i){if(d.incomes.some(x=>x.type==='extra'&&/^saldo que veio de/i.test(x.name)))return;
+    d.incomes.unshift({id:uid(),name,type:'extra',amount:start,day:1,bd:false,received:true,carry:true});save(tk);render();return}
+  if(Math.abs(i.amount-start)>=.01){i.amount=start;i.received=true;save(tk);render()}
+}
 function openImport(){if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
   SH={mode:'import'};IMP=null;renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
 function impTop(title,right){return`<div class="grab"></div><div class="sh-top"><button type="button" class="link" data-close>Fechar</button><h3>${title}</h3>${right||'<span style="width:64px"></span>'}</div>`}
@@ -867,7 +885,7 @@ async function fetchBank(){
       .map(t=>({h:String(t.h),date:t.date,hist:String(t.hist||''),name:niceName(t.name),v:Math.round(+t.v*100)/100})).sort((a,b)=>a.date.localeCompare(b.date));
     try{localStorage.setItem('fin:lastSync',String(Date.now()))}catch(e){}
     const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
-    BANK={at:Date.now(),item:j.item&&typeof j.item==='object'?j.item:null,accounts:A(j.accounts),cards:A(j.cards),investments:Array.isArray(j.investments)?A(j.investments):null,txs:all.slice(-160)};
+    BANK={at:Date.now(),item:j.item&&typeof j.item==='object'?j.item:null,accounts:A(j.accounts),cards:A(j.cards),investments:Array.isArray(j.investments)?A(j.investments):null,txs:all.filter((t,i)=>i>=all.length-160||t.date>=keyOf(new Date())+'-01')};
     try{localStorage.setItem('fin:bank',JSON.stringify(BANK))}catch(e){}
     return{all,item:j.item||null};
   }finally{clearTimeout(tm)}
@@ -988,7 +1006,7 @@ async function startFirebase(){
     clearTimeout(loadT);loadT=setTimeout(()=>{if(!S.loaded)setSync('err','Não consegui carregar ainda')},10000);
     let first=true;
     // includeMetadataChanges: avisa também quando o servidor só confirma o que já estava no aparelho
-    UNSUB=DB.collection('fin').onSnapshot({includeMetadataChanges:true},s=>{onSnap(s);if(first&&!s.metadata.fromCache){first=false;setTimeout(autoSync,800)}},e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='permission-denied'){S.ro=true;setSync('ro','Sem permissão')}else setSync('err');render()});
+    UNSUB=DB.collection('fin').onSnapshot({includeMetadataChanges:true},s=>{onSnap(s);if(first&&!s.metadata.fromCache){first=false;setTimeout(()=>{autoMonth();autoSync()},800)}},e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='permission-denied'){S.ro=true;setSync('ro','Sem permissão')}else setSync('err');render()});
   });
 }
 function loginMsg(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user'?'Login cancelado.':c==='auth/unauthorized-domain'?'Este endereço ainda não foi autorizado no Firebase.':c==='auth/network-request-failed'?'Sem conexão com a internet.':'Não consegui entrar ('+(c||'erro')+').'}
@@ -1033,6 +1051,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.id==='invIn')setInv
   if(t.dataset&&t.dataset.mk&&IMP){IMP.months[t.dataset.mk].on=t.checked;renderImport()}});
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderGastos(CUR)});
 $('#sheet').addEventListener('submit',submitSheet);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoMonth()});
 // Tradução dos textos que você digita (Workers AI no servidor). Chamada pelo i18n.js quando o aparelho não está em português.
 window.FIN_TRANSLATE=async(texts,target)=>{const cfg=window.FIN_CONFIG;if(!S.user||!cfg||!cfg.worker)return null;
   const tok=await S.user.getIdToken(),r=await fetch(cfg.worker.replace(/\/$/,'')+'/translate',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({texts,target})});
