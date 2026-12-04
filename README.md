@@ -34,3 +34,9 @@ Endpoint: `GET /sync?from=AAAA-MM-DD` com `Authorization: Bearer <token do Fireb
 - O cartão **Open Finance** no início mostra o saldo da conta, as caixinhas e se o saldo do banco bate com o "disponível" do app. Tocando nele, abre o extrato do banco com cada lançamento marcado como *No app*, *Novo*, *Caixinha* ou *Fora do app*.
 - Gasto, conta ou renda anotados à mão antes de o banco trazer não contam em dobro: quando o lançamento chega, o app liga os dois (mesmo valor e data próxima).
 - A autorização do Meu Pluggy vale **1 ano**. Para renovar: painel da Pluggy → Aplicações → Demo → Conectar conta → MeuPluggy. Se o item ID mudar, troque `PLUGGY_ITEM_ID` no `wrangler.toml`.
+
+## Idiomas
+
+- O app segue o idioma do aparelho: **português**, **inglês** ou **espanhol** (qualquer outro idioma usa inglês). O nome também muda: Finanças / Finances / Finanzas.
+- O código gera os textos em português e o `i18n.js` troca cada frase pela tradução, mantendo valores, números e datas no lugar. Dados que você digitou (nomes de gastos e contas) não são traduzidos.
+- Para mudar ou acrescentar uma tradução, edite `tools/i18n-samples.js` e rode `node tools/build-i18n.js`, que gera o `i18n-dict.js`.
