@@ -8,9 +8,13 @@
   // no endereço (?lang=) e no manifest (start_url): o ícone abre sempre no idioma de quando foi adicionado.
   const qs = new URLSearchParams(location.search), qLang = (qs.get('lang') || '').toLowerCase();
   const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-  let stored = null; try { localStorage.removeItem('fin:lang'); stored = localStorage.getItem('fin:lang-app'); } catch (e) {}
+  let stored = null, pref = 'auto';
+  try { stored = localStorage.getItem('fin:lang-app'); pref = localStorage.getItem('fin:lang') || 'auto'; } catch (e) {}
+  if (!/^(auto|pt|en|es)$/.test(pref)) pref = 'auto';
+  window.FIN_LANGPREF = pref;
   let src = devLang;
-  if (standalone) {
+  if (pref !== 'auto') src = pref; // escolhido no seletor da aba Mês
+  else if (standalone) {
     if (/^(pt|en|es)$/.test(qLang)) { src = qLang; try { localStorage.setItem('fin:lang-app', qLang); } catch (e) {} }
     else if (stored) src = stored;
   }
