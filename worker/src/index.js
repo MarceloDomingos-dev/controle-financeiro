@@ -74,6 +74,12 @@ function localDate(iso) {
   const d = new Date(s);
   return isNaN(d) ? s.slice(0, 10) : d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 }
+function localTime(iso) {
+  const s = String(iso || '');
+  if (!/T\d{2}:\d{2}/.test(s) || /T00:00:00(\.000)?Z$/.test(s)) return '';
+  const d = new Date(s);
+  return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+}
 function normalize(t) {
   const out = t.type ? t.type === 'DEBIT' : +t.amount < 0;
   const amt = Math.abs(+t.amount || 0);
@@ -88,7 +94,7 @@ function normalize(t) {
   const raw = String(t.descriptionRaw || t.description || '').trim();
   let hist = /aplica/i.test(raw) ? 'Aplicação' : /resgate/i.test(raw) ? 'Resgate' : /pix/i.test(raw) ? (out ? 'Pix enviado' : 'Pix recebido') : (out ? 'Saída' : 'Entrada');
   let name = party || raw.replace(/^(pix\s+(enviado|recebido|transf\w*)|transfer[eê]ncia\s+(enviada|recebida)|pagamento\s+(de|efetuado))\s*[-:–]?\s*/i, '').trim() || raw;
-  return { h: 'p' + t.id, date: localDate(t.date), hist, name, v: out ? -amt : amt, raw, doc, merchant, pcat: String(t.category || '') };
+  return { h: 'p' + t.id, date: localDate(t.date), time: localTime(t.date), hist, name, v: out ? -amt : amt, raw, doc, merchant, pcat: String(t.category || '') };
 }
 const numOrNull = x => (x === null || x === undefined || x === '' || !Number.isFinite(+x)) ? null : +x;
 async function sync(url, env) {
