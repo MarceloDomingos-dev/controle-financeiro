@@ -78,11 +78,17 @@ function normalize(t) {
   const out = t.type ? t.type === 'DEBIT' : +t.amount < 0;
   const amt = Math.abs(+t.amount || 0);
   const pd = t.paymentData || {};
-  const party = out ? pd.receiver && pd.receiver.name : pd.payer && pd.payer.name;
+  const who = (out ? pd.receiver : pd.payer) || {};
+  const party = who.name;
+  const dn = who.documentNumber || {};
+  const digits = String(dn.value || '').replace(/\D/g, '');
+  const doc = dn.type === 'CPF' || dn.type === 'CNPJ' ? dn.type : digits.length === 11 ? 'CPF' : digits.length === 14 ? 'CNPJ' : '';
+  const m = t.merchant || {};
+  const merchant = String(m.name || m.businessName || '').trim();
   const raw = String(t.descriptionRaw || t.description || '').trim();
   let hist = /aplica/i.test(raw) ? 'Aplicação' : /resgate/i.test(raw) ? 'Resgate' : /pix/i.test(raw) ? (out ? 'Pix enviado' : 'Pix recebido') : (out ? 'Saída' : 'Entrada');
   let name = party || raw.replace(/^(pix\s+(enviado|recebido|transf\w*)|transfer[eê]ncia\s+(enviada|recebida)|pagamento\s+(de|efetuado))\s*[-:–]?\s*/i, '').trim() || raw;
-  return { h: 'p' + t.id, date: localDate(t.date), hist, name, v: out ? -amt : amt, raw };
+  return { h: 'p' + t.id, date: localDate(t.date), hist, name, v: out ? -amt : amt, raw, doc, merchant, pcat: String(t.category || '') };
 }
 const numOrNull = x => (x === null || x === undefined || x === '' || !Number.isFinite(+x)) ? null : +x;
 async function sync(url, env) {

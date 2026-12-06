@@ -582,7 +582,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='31';
+const APPV='32';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -737,7 +737,7 @@ function applyTx(t,a){
   const k=t.date.slice(0,7),d=ensure(k),amt=Math.abs(t.v),day=+t.date.slice(8),fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);
   if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){e.bk=t.h;if(a.k!==k)save(a.k)}}
   else if(a.kind==='refund'){const dd=S.docs[a.k],e=dd?.expenses.find(x=>x.id===a.id);if(e){if(e.amount<=amt+.004)dd.expenses=dd.expenses.filter(x=>x!==e);else e.amount=Math.round((e.amount-amt)*100)/100;if(a.k!==k)save(a.k)}}
-  else if(a.kind==='expense'){const m=manualMatches(t,CAT[a.cat]?a.cat:null)[0];
+  else if(a.kind==='expense'){const m=manualMatches(t).sort((x,y)=>(x.e.cat===a.cat?0:1)-(y.e.cat===a.cat?0:1)||Math.abs(x.dd)-Math.abs(y.dd))[0]; // mesmo valor e data próxima, qualquer categoria
     if(m){m.e.bk=t.h;if(m.k!==k)save(m.k)}
     else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||cleanBankName(t.name)).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h})}
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
