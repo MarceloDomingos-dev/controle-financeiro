@@ -604,7 +604,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='36';
+const APPV='37';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -865,7 +865,7 @@ let IMP=null,PEND=[],BSYNC=false,BANK=null;
 try{const b=JSON.parse(localStorage.getItem('fin:bank')||'null');if(b&&typeof b==='object'&&Array.isArray(b.txs))BANK=b}catch(e){}
 function openPending(){if(!PEND.length)return;SH={mode:'import'};IMP={stage:'q',source:'bank',queue:PEND.slice(),i:0,auto:0,done:0,skip:0,sel:null};PEND=[];renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
 async function autoSync(force){
-  if(!hasBank()||S.ro||BSYNC)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(!force&&BANK&&Date.now()-ls<4*3600e3)return;
+  if(!hasBank()||S.ro||BSYNC)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(!force&&BANK&&Date.now()-ls<4*3600e3&&localStorage.getItem('fin:times1'))return;
   BSYNC=true;if(SH?.mode==='bank')renderBankSheet();
   try{const{all}=await fetchBank(),imp=buildImport(all,'bank'),touched=new Set(),q=[];let n=0;
     for(const t of refundLast(imp.fresh)){if(!imp.months[t.date.slice(0,7)].on)continue;const r=autoRule(t);if(r){touched.add(applyTx(t,r));n++}else q.push(t)}
@@ -938,7 +938,7 @@ function renderBankSheet(){
     for(const t of txs){if(t.date!==last){last=t.date;h+=`<div class="bday">${esc(dayName(t.date))}</div>`}
       const isIn=t.v>0,caix=/aplica|resgate/i.test(t.hist),isSeen=seen.has(t.h)||seen.has(fpOf(t)),tracked=!!S.docs[t.date.slice(0,7)],nw=!isSeen&&tracked;
       const tag=isSeen?(caix?'<span class="tag mu">Caixinha</span>':'<span class="tag ok">No app</span>'):tracked?'<span class="tag new">Novo</span>':'<span class="tag mu">Fora do app</span>';
-      h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.fn||t.name)}</b><small>${esc(t.hist)}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
+      h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.fn||t.name)}</b><small>${esc(t.hist)}${t.time?' · '+t.time:''}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
     h+=`</div>`}
   const cx=it.consentExpiresAt?new Date(it.consentExpiresAt):null;
   const C=[['Situação',st.t],['O Pluggy buscou no banco',it.lastUpdatedAt?whenTxt(it.lastUpdatedAt):'—'],['Próxima busca',nextBankTxt()||'—'],['Autorização vale até',cx&&!isNaN(cx)?cx.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}):'—'],['O site conferiu o Pluggy',whenTxt(new Date(BANK.at).toISOString())]];

@@ -78,7 +78,9 @@ function localTime(iso) {
   const s = String(iso || '');
   if (!/T\d{2}:\d{2}/.test(s) || /T00:00:00(\.000)?Z$/.test(s)) return '';
   const d = new Date(s);
-  return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+  if (isNaN(d)) return '';
+  const hm = d.toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+  return hm === '00:00' ? '' : hm; // meia-noite = banco mandou só a data
 }
 function normalize(t) {
   const out = t.type ? t.type === 'DEBIT' : +t.amount < 0;
