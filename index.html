@@ -604,7 +604,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='33';
+const APPV='34';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -798,7 +798,7 @@ const BRANDS=[[/uber \*?one\b/,'Uber One'],[/\buber\b/,'Uber'],[/\b99 ?food\b/,'
 const CO=/\b(ltda|eireli|epp|s\/?a|s\.a|me|instituicao|comercio|servicos|industria|participacoes|restaurantes?|lanchonete|tecnologia|pagamentos?|holding)\b|ltda\.?$/;
 const coName=x=>{let n=String(x||'').replace(/^\s*[\d.\/-]{6,}\s*/,'').replace(/\s+\d{6,}\s*$/,'').replace(/(\w)\?(s)\b/gi,"$1'$2").trim(),p;
   do{p=n;n=n.replace(/[\s,.-]+(ltda|ltd|eireli|epp|me|mei|cia|s\.?\s?\/?a\.?|s\.a\.?)\.?\s*$/i,'').replace(/ltda\.?$/i,'').replace(/\s+(do brasil|brasil|bh|belo horizonte|nova lima|sao paulo|sp|mg)\s*$/i,'').trim()}while(n!==p&&n);
-  n=n.replace(/\s+(institui[cç][aã]o de pagamentos?|servi[cç]os de|com[eé]rcio de|agencia de|tecnologia|sociedade|materiais|produtos|intermedia[cç][aã]o|comercial)\b.*$/i,'').trim()||n;
+  {const cut=n.replace(/\s+(institui[cç][aã]o de pagamentos?|servi[cç]os de|com[eé]rcio de|agencia de|tecnologia|sociedade|materiais|produtos|intermedia[cç][aã]o|comercial)\b.*$/i,'').trim();if(cut.length>=5)n=cut}
   n=titleCase(n||String(x||''));const w=n.split(' ');if(w.length>1&&/^[A-Za-z]{2,3}$/.test(w[0])&&!/^(de|da|do|os|as|um|uma|bar|rei|sol|lua|mar|pao|dom|ana|ze)$/i.test(w[0]))w[0]=w[0].toUpperCase();return w.join(' ')};
 const personName=x=>{const w=titleCase(String(x||'').replace(/^\s*[\d.\/-]{6,}\s*/,'').replace(/\s*\d{6,}\s*$/,'').trim()).split(' ').filter(Boolean);
   const out=[w[0]];for(const p of w.slice(1)){if(/^(de|da|do|dos|das|e|d')$/i.test(p))continue;out.push(p);break}return out.filter(Boolean).join(' ')};
