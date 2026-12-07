@@ -599,12 +599,12 @@ function renderRenda(c){
   $('#rSum').textContent=c.inc.length?`${money(c.rec)} de ${money(c.prev)} já caiu`:'';
   const rows=c.inc.map(i=>`<div class="it"><button class="tg" data-tg="income" data-id="${esc(i.id)}" aria-pressed="${i.received}" aria-label="${i.received?'Marcar como não recebido':'Marcar como recebido'}: ${esc(i.name)}"><i></i></button><button class="itm" data-edit="income" data-id="${esc(i.id)}"><span class="t"><b data-ut>${esc(i.name)}</b><small>${[TYPES[i.type],i.received?'já caiu':'a receber',dayTxt(i,S.month,'dia')].filter(Boolean).join(' · ')}</small></span><span class="a${i.received?'':' mu'}">${money(i.amount)}</span></button></div>`).join('');
   $('#rlist').innerHTML=(S.loaded?rows||'<p class="empty">Nenhuma fonte de renda neste mês.</p>':'<p class="empty">Carregando…</p>')+`<button class="addrow" data-add="income">${PLUS}Adicionar fonte de renda</button>`;
-  $('#invBox').innerHTML=`<div class="ch"><h2>Investimento</h2><b class="nw">${money(c.inv)}</b></div><div class="inv-r"><div class="step"><button data-inv="-5" aria-label="Diminuir 5%">−</button><input id="invIn" type="number" inputmode="numeric" min="0" max="100" step="1" value="${c.ip}" aria-label="Porcentagem do salário para investir"><span class="pc">%</span><button data-inv="5" aria-label="Aumentar 5%">+</button></div><span>do salário</span></div><p class="mute" style="margin:0;font-size:14px">Sai da conta antes da sobra. Só conta a renda do tipo Salário (${money(c.sal)} este mês).</p>`;
+  $('#invBox').innerHTML=`<div class="ch"><h2>Investimento</h2><b class="nw">${money(c.inv)}</b></div><div class="inv-r"><div class="step"><button data-inv="-5" aria-label="Diminuir 5%">−</button><input id="invIn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="0" value="${c.ip||''}" aria-label="Porcentagem do salário para investir"><span class="pc">%</span><button data-inv="5" aria-label="Aumentar 5%">+</button></div><span>do salário</span></div><p class="mute" style="margin:0;font-size:14px">Sai da conta antes da sobra. Só conta a renda do tipo Salário (${money(c.sal)} este mês).</p>`;
 }
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='37';
+const APPV='38';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -847,6 +847,13 @@ function manualMatches(t,cat){
 }
 function fillTimes(txs){const tm={};for(const t of txs)if(t.time)tm[t.h]=t.time;const ch=new Set();
   for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const e of d.expenses)if(e.bk&&tm[e.bk]&&e.time!==tm[e.bk]){e.time=tm[e.bk];ch.add(k)}}for(const k of ch)save(k);return ch.size}
+// Gasto anotado à mão que ficou sem par: liga ao lançamento do banco de mesmo valor e data próxima que ninguém usou (traz o horário)
+function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const x of [...d.expenses,...d.incomes])if(x.bk)used.add(x.bk)}
+  const ch=new Set();for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
+    const amt=Math.abs(t.v),k0=t.date.slice(0,7);let m=null; // vale também para os que vieram do extrato do Inter (id inter-…), que não tinham vínculo
+    for(const mk of [k0,addMonth(k0,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.bk||Math.abs(e.amount-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(!m||Math.abs(dd)<Math.abs(m.dd))m={k:mk,e,dd}}}
+    if(!m)continue;m.e.bk=t.h;if(t.time)m.e.time=t.time;used.add(t.h);ch.add(m.k)}
+  for(const k of ch)save(k);return ch.size}
 function applyTx(t,a){
   const k=t.date.slice(0,7),d=ensure(k),amt=Math.abs(t.v),day=+t.date.slice(8),fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);
   if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){e.bk=t.h;if(t.time)e.time=t.time;if(a.k!==k)save(a.k)}}
@@ -865,12 +872,12 @@ let IMP=null,PEND=[],BSYNC=false,BANK=null;
 try{const b=JSON.parse(localStorage.getItem('fin:bank')||'null');if(b&&typeof b==='object'&&Array.isArray(b.txs))BANK=b}catch(e){}
 function openPending(){if(!PEND.length)return;SH={mode:'import'};IMP={stage:'q',source:'bank',queue:PEND.slice(),i:0,auto:0,done:0,skip:0,sel:null};PEND=[];renderImport();$('#scrim').hidden=false;lockBody();fitScrim()}
 async function autoSync(force){
-  if(!hasBank()||S.ro||BSYNC)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(!force&&BANK&&Date.now()-ls<4*3600e3&&localStorage.getItem('fin:times1'))return;
+  if(!hasBank()||S.ro||BSYNC)return;const ls=+(localStorage.getItem('fin:lastSync')||0);if(!force&&BANK&&Date.now()-ls<4*3600e3&&localStorage.getItem('fin:times2'))return;
   BSYNC=true;if(SH?.mode==='bank')renderBankSheet();
   try{const{all}=await fetchBank(),imp=buildImport(all,'bank'),touched=new Set(),q=[];let n=0;
     for(const t of refundLast(imp.fresh)){if(!imp.months[t.date.slice(0,7)].on)continue;const r=autoRule(t);if(r){touched.add(applyTx(t,r));n++}else q.push(t)}
-    touched.forEach(k=>save(k));PEND=q;fillTimes(all);
-    if(!localStorage.getItem('fin:times1')){const ks=keys().filter(k=>k<addMonth(keyOf(new Date()),-1));if(ks.length){try{const r=await fetchBank(ks[0]);fillTimes(r.all)}catch(_){}}localStorage.setItem('fin:times1','1')}if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
+    touched.forEach(k=>save(k));PEND=q;fillTimes(all);linkManual(all);
+    if(!localStorage.getItem('fin:times2')){const ks=keys().filter(k=>k<addMonth(keyOf(new Date()),-1));if(ks.length){try{const r=await fetchBank(ks[0]);fillTimes(r.all);linkManual(r.all)}catch(_){}}localStorage.setItem('fin:times2','1')}if(n)toast(`${n} ${n===1?'lançamento do banco entrou':'lançamentos do banco entraram'} sozinhos`);
     else if(force)toast(q.length?`${q.length} ${q.length===1?'lançamento novo':'lançamentos novos'} para classificar`:'Nada novo no banco desde a última busca do Pluggy');
   }catch(e){if(force)toast('Não consegui falar com o banco agora')}
   finally{BSYNC=false;carryUpdate();reconcileMan();render();if(SH?.mode==='bank')renderBankSheet()}
@@ -1283,6 +1290,8 @@ document.addEventListener('click',e=>{
   if('close' in ds){closeSheet();return}
   if('del' in ds){delItem();return}
 });
+document.addEventListener('focusin',e=>{const t=e.target;if(t.id==='invIn'){if(+t.value===0)t.value='';setTimeout(()=>{try{t.select()}catch(_){}},0)}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='invIn'){const v=t.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,3);if(v!==t.value)t.value=v}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='langSel'){try{if(t.value==='auto')localStorage.removeItem('fin:lang');else localStorage.setItem('fin:lang',t.value)}catch(x){}location.reload();return}if(t.id==='invIn')setInv(t.value);
   if(t.id==='csvIn'&&t.files&&t.files[0])handleFile(t.files[0]);
   if(t.dataset&&t.dataset.mk&&IMP){IMP.months[t.dataset.mk].on=t.checked;renderImport()}});
