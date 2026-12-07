@@ -174,7 +174,7 @@ button.it:active,.itm:active,button.row:active,.crow:active,.addrow:active{backg
 .inv{display:grid;gap:10px}.inv-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .step{display:flex;align-items:center;background:var(--fill);border-radius:12px}
 .step button{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--gt)}
-.step input{width:2.6em;border:0;background:none;text-align:end;font-size:17px;font-weight:600;min-height:44px;padding:0}.step .pc{font-size:17px;font-weight:600;padding-inline-end:6px}
+.step:focus-within{box-shadow:0 0 0 2px var(--g)}.step input:focus,.step input:focus-visible{outline:none}.step input{caret-color:var(--g);width:2.6em;border:0;background:none;text-align:end;font-size:17px;font-weight:600;min-height:44px;padding:0}.step .pc{font-size:17px;font-weight:600;padding-inline-end:6px}
 .badge{font-size:12.5px;padding:1px 7px;border-radius:6px;background:var(--fill);color:var(--mute);margin-inline-start:4px}
 .bank{display:grid;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer}
 @media(hover:hover){.bank:hover{border-color:var(--dim)}}.bank:active{background:var(--fill)}
@@ -604,7 +604,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='38';
+const APPV='39';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
