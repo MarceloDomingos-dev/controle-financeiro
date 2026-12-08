@@ -456,7 +456,8 @@ function norm(d){
 const EMPTY=norm({});
 // Gasto dividido: amount = a minha parte (é o que conta como gasto); total = o que saiu da conta; split = partes dos outros.
 function normSplit(e){const L=(Array.isArray(e.split)?e.split:[]).filter(o=>o&&typeof o==='object').map((x,j)=>({id:String(x.id||'s'+j),who:String(x.who||'').slice(0,40),v:Math.round((+x.v||0)*100)/100,got:!!x.got,...(typeof x.bk==='string'&&x.bk?{bk:x.bk}:{})})).filter(x=>x.v>0);
-  return L.length&&+e.total>0?{total:Math.round(+e.total*100)/100,split:L}:{}}
+  const X=Array.isArray(e.xbk)?e.xbk.filter(x=>typeof x==='string'&&x).slice(0,20):[];
+  return{...(L.length&&+e.total>0?{total:Math.round(+e.total*100)/100,split:L}:{}),...(X.length?{xbk:X}:{})}}
 const paidOf=e=>e.total||e.amount; // o que saiu (ou vai sair) da conta
 const owedOf=e=>(e.split||[]).filter(x=>!x.got).reduce((s,x)=>s+x.v,0);
 function calc(k){
@@ -617,7 +618,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='41';
+const APPV='42';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -868,7 +869,7 @@ function manualMatches(t,cat){
 function fillTimes(txs){const tm={};for(const t of txs)if(t.time)tm[t.h]=t.time;const ch=new Set();
   for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const e of d.expenses)if(e.bk&&tm[e.bk]&&e.time!==tm[e.bk]){e.time=tm[e.bk];ch.add(k)}}for(const k of ch)save(k);return ch.size}
 // Gasto anotado à mão que ficou sem par: liga ao lançamento do banco de mesmo valor e data próxima que ninguém usou (traz o horário)
-function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const x of [...d.expenses,...d.incomes])if(x.bk)used.add(x.bk);for(const e of d.expenses)for(const p of e.split||[])if(p.bk)used.add(p.bk)}
+function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const x of [...d.expenses,...d.incomes])if(x.bk)used.add(x.bk);for(const e of d.expenses){for(const p of e.split||[])if(p.bk)used.add(p.bk);for(const h of e.xbk||[])used.add(h)}}
   const ch=new Set(),done=new Set();for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
     const amt=Math.abs(t.v),k0=t.date.slice(0,7);let m=null; // vale também para os que vieram do extrato do Inter (id inter-…), que não tinham vínculo
     for(const mk of [k0,addMonth(k0,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.bk||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(!m||Math.abs(dd)<Math.abs(m.dd))m={k:mk,e,dd}}}
@@ -1230,7 +1231,7 @@ function submitSheet(ev){
         const o=prevS.find(x=>x.id===r.dataset.sid),got=r.querySelector('[name=sg]').checked;split.push({id:o?.id||uid(),who,v,got,...(o?.bk&&got&&Math.abs(o.v-v)<.005?{bk:o.bk}:{})})}
       const others=split.reduce((a,x)=>a+x.v,0);if(others>amount+.004){err.textContent='As partes dos outros passam do total.';return}}
     const mine=split.length?Math.round((amount-split.reduce((a,x)=>a+x.v,0))*100)/100:amount;
-    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount:mine,...(split.length?{total:amount,split}:{}),t:old?.t||Date.now(),...(old?.bk?{bk:old.bk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
+    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount:mine,...(split.length?{total:amount,split}:{}),t:old?.t||Date.now(),...(old?.bk?{bk:old.bk}:{}),...(old?.xbk?{xbk:old.xbk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
     if(old&&tk!==SH.k){const a=S.docs[SH.k].expenses;a.splice(a.indexOf(old),1);save(SH.k)}
     const d=ensure(tk),i=d.expenses.findIndex(x=>x.id===item.id);if(i>=0)d.expenses[i]=item;else d.expenses.push(item);save(tk);
     if(tk!==S.month)toast(`Gasto salvo em ${label(tk)}`);
