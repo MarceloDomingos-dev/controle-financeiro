@@ -617,7 +617,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='40';
+const APPV='41';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -780,10 +780,12 @@ const fpOf=t=>'f:'+t.date+'|'+Math.round(Math.abs(t.v)*100)+'|'+(t.v<0?'o':'i')+
 function fnv(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)}
 function normRules(d){const L=Array.isArray(d?.list)?d.list:[];return{v:1,list:L.filter(r=>r&&typeof r.key==='string'&&['expense','income','bill','ignore'].includes(r.kind)).map(r=>{const o={key:r.key,kind:r.kind};if(CAT[r.cat])o.cat=r.cat;for(const f of['desc','bill','income'])if(typeof r[f]==='string')o[f]=r[f];if(TYPES[r.type])o.type=r.type;return o})}}
 const rulesList=()=>S.docs.rules?.list||[];
-const txKey=t=>(t.v<0?'out:':'in:')+normS(t.name);
+// Compra no cartão: a regra vale pela loja ("uber"), não pelo texto inteiro, que muda a cada compra ("Help.u Sao Paulo", "Help.usao Paulo"…)
+const rawKey=t=>(t.v<0?'out:':'in:')+normS(t.name);
+const txKey=t=>{const n=normS(t.name),m=/^compra no (debito|credito) - /.exec(n);return m?(t.v<0?'out:':'in:')+m[0]+normS(cleanBankName(t.name)):rawKey(t)};
 const GENERIC=/^(pix( enviado| recebido)?|transferencia( enviada| recebida)?|saida|entrada|pagamento|ted|doc)$/;
 const isGeneric=t=>GENERIC.test(normS(t.name));
-function ruleFor(t){const L=rulesList();return L.find(r=>r.key==='hist:'+normS(t.hist))||(isGeneric(t)?null:L.find(r=>r.key===txKey(t)))}
+function ruleFor(t){const L=rulesList();return L.find(r=>r.key==='hist:'+normS(t.hist))||(isGeneric(t)?null:L.find(r=>r.key===txKey(t))||L.find(r=>r.key===rawKey(t)))}
 // Estorno/devolução: dinheiro que volta abate o gasto de mesmo valor (até 45 dias antes).
 const REFUND=/^(estorno|devolu[cç][aã]o|devolvido|reembolso|cancelamento|chargeback)\b/i;
 function refundTargets(t){if(t.v<=0)return[];const amt=t.v,k=t.date.slice(0,7),out=[];
@@ -834,7 +836,7 @@ function shareTargets(t){if(t.v<=0)return[];const out=[],k=t.date.slice(0,7);
 function autoRule(t){const L=rulesList(),h=L.find(r=>r.key==='hist:'+normS(t.hist));if(h)return h;
   if(t.v>0){const sh=shareTargets(t);if(sh.length===1||(sh.length>1&&sh[0].dd!==sh[1].dd))return{kind:'share',k:sh[0].k,id:sh[0].e.id,sid:sh[0].p.id,desc:sh[0].p.who}}
   if(t.v>0&&REFUND.test(String(t.name||'').trim())){const c=refundTargets(t)[0];if(c)return{kind:'refund',k:c.k,id:c.e.id,desc:c.e.desc}}
-  const r=isGeneric(t)?null:L.find(x=>x.key===txKey(t));
+  const r=isGeneric(t)?null:L.find(x=>x.key===txKey(t))||L.find(x=>x.key===rawKey(t));
   if(t.v<0&&(!r||r.kind==='expense')){const b=billTarget(t);if(b)return{kind:'bill',bill:b.name}}
   return r||null}
 function learn(t,a){if(isGeneric(t))return;if(!S.docs.rules)S.docs.rules={v:1,list:[]};const L=S.docs.rules.list,key=txKey(t),r={key,kind:a.kind};
