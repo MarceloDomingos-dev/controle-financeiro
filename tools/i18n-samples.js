@@ -235,6 +235,8 @@ module.exports = {
     ['É estorno de um gasto?', 'Is it a refund of an expense?', '¿Es un reembolso de un gasto?'], ['Estorno de: Uber · 4 dez', 'Refund of: Uber · dez 4', 'Reembolso de: Uber · 4 dez'],
     ['Gasto até agora', 'Spent so far', 'Gastado hasta ahora'], ['Gasto no mês', 'Spent this month', 'Gastado en el mes'], ['para gastar no mês', 'to spend this month', 'para gastar en el mes'],
     ['Barbearia: 2 de 4 pagos', 'Barbearia: 2 of 4 paid', 'Barbearia: 2 de 4 pagados'],
+    ['Nome da divisão', 'Split name', 'Nombre de la división'], ['Ex.: Churrasco', 'E.g.: Barbecue', 'Ej.: Asado'], ['Outros gastos que entram nesta divisão', 'Other expenses in this split', 'Otros gastos en esta división'],
+    ['Quem vai te pagar', 'Who will pay you', 'Quién te va a pagar'], ['Total da divisão:', 'Split total:', 'Total de la división:'], ['(dividido), total R$ 44,00', '(split), total R$ 44,00', '(dividido), total R$ 44,00'],
     ['Dividir com outras pessoas', 'Split with other people', 'Dividir con otras personas'], ['Só a sua parte conta como gasto', 'Only your share counts as spending', 'Solo tu parte cuenta como gasto'],
     ['Adicionar pessoa', 'Add person', 'Agregar persona'], ['Quem', 'Who', 'Quién'], ['Já recebi', 'Already received', 'Ya recibí'], ['Remover pessoa', 'Remove person', 'Quitar persona'], ['Valor da parte', 'Share amount', 'Valor de la parte'],
     ['Sua parte:', 'Your share:', 'Tu parte:'], ['falta receber R$ 95,00', 'R$ 95,00 still to receive', 'falta recibir R$ 95,00'], ['As partes dos outros passam do total.', "The other people's shares are more than the total.", 'Las partes de los demás superan el total.'],
