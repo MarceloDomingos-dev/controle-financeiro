@@ -158,6 +158,8 @@ Rules:
 - Keep brand, company, product and people names unchanged (Spotify, Claude, Uber, Inter, XP, Sofia, Pix, 5G, Wifi...).
 - Keep numbers, money values, dashes and punctuation.
 - If a label is only a proper name, return it unchanged.
+- A type of shop followed by its name is a business name, not a description: return it exactly as written. Examples that must stay unchanged: "Sorveteria Adriana", "Supermercados BH", "Rango do Rei", "Padaria Real", "Lifebox Burger", "Verdemar", "Mercado Pago", "Patinete Jet", "Drogaria Araujo".
+- Only translate the descriptive words around names: "Pix para Felipe Barbosa" -> "Pix to Felipe Barbosa"; "Uber ida churrasco" -> "Uber to the barbecue"; "Compra online (Pagar.me)" -> "Online purchase (Pagar.me)".
 Examples to English: "Ingresso da formatura" -> "Graduation ticket"; "Salário do estágio" -> "Internship salary"; "Academia" -> "Gym"; "Barbearia" -> "Barbershop"; "Cartão XP" -> "XP card"; "Mesada" -> "Allowance"; "Uber – culto ecumênico" -> "Uber – interfaith service"; "Taxa de entrega – celular da Sofia" -> "Delivery fee – Sofia's phone"; "Saldo que veio de novembro" -> "Balance carried from November"; "Presente pro irmão da Sofia" -> "Gift for Sofia's brother".
 Answer ONLY with a JSON array of strings: the translations in the same order and the same length as the input array.`;
 }
