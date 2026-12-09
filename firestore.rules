@@ -1,11 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Só a conta Google do Marcelo (login pelo Google, e-mail verificado) lê e escreve os próprios dados.
+    // Só a conta Google do Marcelo (ID de usuário fixo, login pelo Google, e-mail verificado) lê e escreve os próprios dados.
     // Qualquer outro caminho do banco fica fechado por padrão.
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null
         && request.auth.uid == uid
+        && uid == 'bL8G0bsMKohtLlRZdSo0Xivoh3r1'
         && request.auth.token.email == 'mmarcelodomingoss@gmail.com'
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com';
