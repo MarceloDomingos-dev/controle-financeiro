@@ -111,7 +111,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .pill{display:inline-block;padding:5px 13px;border-radius:99px;background:color-mix(in srgb,var(--rc) 15%,#fff);color:var(--pc);font-weight:600;font-size:15px}
 .hero p{margin:8px auto 0;font-size:15px;line-height:1.4;max-width:34ch}
 .lg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-top:8px}
-.lg i{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.lg svg{width:26px;height:14px;flex:none}.lg svg line{stroke:currentColor;opacity:.28;stroke-width:5;stroke-linecap:round}.lg svg circle{fill:#fff;stroke:var(--ink);stroke-width:1.7}
 .setup{display:grid;gap:10px}.setup p{margin:0}.acts{display:grid;gap:10px;margin-top:4px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{background:var(--card);border-radius:18px;padding:14px 16px;border:1px solid var(--line);box-shadow:var(--sh)}
@@ -137,7 +137,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
       <svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="92" class="trk"/><circle id="prg" cx="110" cy="110" r="92" class="prg" transform="rotate(-90 110 110)" stroke-dasharray="0 578" style="opacity:0"/><circle id="mk" r="6" cx="110" cy="18" class="mk" style="display:none"/></svg>
       <div class="rc"><span id="hL">Carregando</span><b id="hV">…</b><small id="hS"></small></div>
     </div>
-    <div><span class="pill" id="hT">Buscando seus dados</span><p id="hP"></p><small class="lg" id="hLg" hidden><i></i>ritmo ideal até hoje</small></div>
+    <div><span class="pill" id="hT">Buscando seus dados</span><p id="hP"></p><small class="lg" id="hLg" hidden><svg viewBox="0 0 26 14" aria-hidden="true"><line x1="3" y1="7" x2="23" y2="7"/><circle cx="13" cy="7" r="4.6"/></svg>ritmo ideal até hoje</small></div>
   </div>
   <div class="card setup" id="setup" hidden></div>
   <button class="pend" id="pend" data-imp="pending" hidden></button>
@@ -646,7 +646,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='52';
+const APPV='53';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
