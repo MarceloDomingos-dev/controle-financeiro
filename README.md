@@ -11,7 +11,7 @@ App pessoal de finanças (branco e verde, estilo Apple) para celular e computado
 ## Arquitetura
 
 ```
-iPhone / PC ──► GitHub Pages (index.html, config.js, sw.js, ícones)
+iPhone / PC ──► GitHub Pages (index.html, app.js, boot.js, config.js, sw.js, fonte, ícones)
                   │ login Google + dados
                   ├──► Firebase (Auth + Firestore em São Paulo; regras: só o dono)
                   │ "Atualizar pelo banco"

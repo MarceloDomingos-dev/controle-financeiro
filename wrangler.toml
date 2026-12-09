@@ -15,3 +15,18 @@ PLUGGY_ITEM_ID = "79e40ccc-6163-4c14-a796-c80380b7724c"
 # Workers AI: traduz as descrições digitadas para o idioma do aparelho
 [ai]
 binding = "AI"
+
+# Limite de pedidos (Workers Rate Limiting): por IP antes do login e por rota depois do login.
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "4601"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "USER_LIMIT"
+namespace_id = "4602"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
