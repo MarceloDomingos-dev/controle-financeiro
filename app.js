@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='60';
+const APPV='61';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -634,7 +634,22 @@ function bankPaidCount(k,b){
   return (BANK.txs||[]).filter(t=>t.date.slice(0,7)===k&&t.v<0&&(seen.has(t.h)||seen.has(fpOf(t)))).filter(t=>{const r=ruleFor(t);return (r&&r.kind==='bill'&&normS(r.bill)===normS(b.name))||(b.parts===1&&Math.abs(Math.abs(t.v)-b.amount)<.005)}).length;
 }
 // Marcação à mão que o banco já confirmou não fica esperando confirmação.
+// Parte de divisão marcada como recebida, mas sem o Pix ligado (ex.: desmarcou e marcou de novo, ou o celular salvou uma cópia velha):
+// liga ao Pix de entrada com o mesmo valor que ainda não está ligado a nada. Sem isso a conferência com o banco conta o valor duas vezes.
+function relinkShares(){
+  if(!BANK||S.ro||!S.loaded)return 0;const txs=(BANK.txs||[]).filter(t=>t.v>0);if(!txs.length)return 0;
+  const used=new Set(),own=[];
+  for(const k in S.docs){const d=S.docs[k];if(!d||!isKey(k))continue;
+    for(const x of [...d.expenses,...d.incomes,...d.bills]){if(x.bk)used.add(x.bk);for(const h of x.xbk||[])used.add(h)}
+    for(const g of d.groups)for(const p of g.shares){if(p.bk)used.add(p.bk);else if(p.got)own.push({k,d,g,p})}}
+  const ch=new Set();
+  for(const o of own){const gd=grpDate(o.d,o.g);if(!gd)continue;
+    let c=txs.filter(t=>!used.has(t.h)&&Math.abs(t.v-o.p.v)<.005&&dDiff(t.date,gd)>=-1&&dDiff(t.date,gd)<=60);
+    if(c.length>1){const w=normS(o.p.who).split(' ')[0];const byName=w?c.filter(t=>normS([t.name,t.raw,t.hist].join(' ')).includes(w)):[];if(byName.length===1)c=byName}
+    if(c.length!==1)continue;o.p.bk=c[0].h;used.add(c[0].h);ch.add(o.k)}
+  for(const k of ch)save(k);return ch.size}
 function reconcileMan(){
+  if(relinkShares())render();
   const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK)return;let ch=false;
   for(const b of d.bills){if(!(b.man>0))continue;const m=Math.max(0,Math.min(b.man,b.paidN-bankPaidCount(tk,b)));if(m!==b.man){b.man=m;ch=true}}
   if(ch){save(tk);render()}
@@ -916,7 +931,7 @@ function renderShares(){
   $('#arList').innerHTML=G.sort((a,b)=>(owedG(b.g)>0)-(owedG(a.g)>0)||grpDate(b.d,b.g).localeCompare(grpDate(a.d,a.g))).map(({k,d,g,its})=>{const big=its.slice().sort((x,y)=>y.total-x.total)[0],tot=its.reduce((a,e)=>a+e.total,0),mine=its.reduce((a,e)=>a+e.amount,0),ow=owedG(g);
     return`<div class="group dv"><button class="itm dvh" data-edit="expense" data-id="${esc(big.id)}" data-k="${esc(k)}" aria-label="Editar divisão ${esc(g.name||'')}"><span class="t"><b data-ut>${esc(g.name||big.desc||'Divisão')}</b><small>${esc(shortDate(grpDate(d,g)))} · ${its.length} ${its.length===1?'gasto':'gastos'} · total ${money(tot)} · sua parte ${money(mine)}</small></span><span class="a${ow>0?' mu':''}">${ow>0?'falta '+money(ow):'recebido'}</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>${g.shares.map(p=>`<div class="it"><button class="tg" data-tg="share" data-id="${esc(k+'|'+g.id+'|'+p.id)}" aria-pressed="${p.got}" aria-label="${p.got?'Marcar como não recebido':'Marcar como recebido'}: ${esc(p.who)}"><i></i></button><span class="itm"><span class="t"><b data-ut>${esc(p.who)}</b><small>${p.got?(p.bk?'já recebi · veio no banco':'já recebi'):'a receber'}</small></span><span class="a${p.got?'':' mu'}">${money(p.v)}</span></span></div>`).join('')}</div>`}).join('')}
 function toggle(kind,id){
-  if(kind==='share'){if(!S.loaded||S.ro)return;const[k,gid,sid]=String(id).split('|'),g=S.docs[k]?.groups.find(x=>x.id===gid),p=g&&g.shares.find(x=>x.id===sid);if(!p)return;p.got=!p.got;if(!p.got)delete p.bk;save(k);render();return}
+  if(kind==='share'){if(!S.loaded||S.ro)return;const[k,gid,sid]=String(id).split('|'),g=S.docs[k]?.groups.find(x=>x.id===gid),p=g&&g.shares.find(x=>x.id===sid);if(!p)return;p.got=!p.got;if(!p.got)delete p.bk;save(k);if(p.got)relinkShares();render();return}
   if(!S.loaded||S.ro)return;const d=S.docs[S.month];if(!d)return;
   const it=d[kind==='income'?'incomes':'bills'].find(x=>x.id===id);if(!it)return;
   if(kind==='income'){it.received=!it.received;save(S.month);render();return}
