@@ -46,3 +46,9 @@ Endpoint: `GET /sync?from=AAAA-MM-DD` com `Authorization: Bearer <token do Fireb
 
 - No primeiro acesso do mês novo, o app cria o mês sozinho com as rendas e contas fixas do mês anterior (tudo como não recebido e não pago; fatura de cartão e extras não são copiados).
 - O saldo que sobrou entra como "Saldo que veio de …", calculado pelo Open Finance (saldo atual − movimentações do mês), e se corrige sozinho a cada busca no banco. Se você editar esse valor à mão, ele para de se atualizar.
+
+## Testes e contexto
+
+- `tests/`: testes automáticos (Playwright, Firebase e Worker falsos). Rode `tests/run.sh todos`. Detalhes em `tests/README.md`.
+- `docs/CONTEXTO.md`: resumo de arquitetura, decisões, segurança e histórico de versões.
+- `CLAUDE.md`: instruções para o Claude trabalhar neste repositório.

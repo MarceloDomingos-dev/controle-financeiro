@@ -1,0 +1,17 @@
+const fs=require('fs');
+global.window={};Object.defineProperty(globalThis,'navigator',{value:{language:'pt-BR'},configurable:true});global.document={};
+eval(fs.readFileSync('/home/claude/controle-financeiro/i18n.js','utf8'));
+const tpl=window.__finTpl;
+const src=fs.readFileSync('/home/claude/controle-financeiro/index.html','utf8');
+const js=src.split('<script>').slice(1).map(x=>x.split('</script>')[0]).join('\n');
+const html=src.replace(/<script>[\s\S]*?<\/script>/g,'').replace(/<style>[\s\S]*?<\/style>/g,'');
+const out=new Set();
+const add=s=>{s=s.replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g,'0').replace(/<[^>]+>/g,'|');for(const part of s.split('|')){const c=part.trim();if(c.length<2||!/[a-záéíóúâêôãõç]{3}/i.test(c))continue;if(/^[\w.-]+$/.test(c)&&!/[áéíóúâêôãõç]/.test(c)&&c.length<14&&!/^[A-Z]/.test(c))continue;out.add(tpl(c).out)}};
+for(const m of js.matchAll(/'((?:[^'\\\n]|\\.)*)'/g))add(m[1]);
+for(const m of js.matchAll(/`((?:[^`\\]|\\.)*)`/g))add(m[1]);
+for(const m of html.matchAll(/>([^<>]+)</g))add(m[1]);
+for(const m of (html+js).matchAll(/(?:placeholder|aria-label|title)="([^"$]+)"/g))add(m[1]);
+const have=new Set(JSON.parse(fs.readFileSync('all.json','utf8')));
+const extra=[...out].filter(x=>!have.has(x)&&!/[;=(){}]|\.\w+\(|^[a-z]+[A-Z]|https?:|\bconst\b|\bfunction\b/.test(x.replace(/\{\d+\}/g,'')));
+fs.writeFileSync('extra.json',JSON.stringify(extra.sort(),null,0));
+console.log(extra.length);
