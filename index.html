@@ -636,7 +636,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='47';
+const APPV='48';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -838,6 +838,16 @@ const coName=x=>{let n=String(x||'').replace(/^\s*[\d.\/-]{6,}\s*/,'').replace(/
   n=titleCase(n||String(x||''));const w=n.split(' ');if(w.length>1&&/^[A-Za-z]{2,3}$/.test(w[0])&&!/^(de|da|do|os|as|um|uma|bar|rei|sol|lua|mar|pao|dom|ana|ze)$/i.test(w[0]))w[0]=w[0].toUpperCase();return w.join(' ')};
 const personName=x=>{const w=titleCase(String(x||'').replace(/^\s*[\d.\/-]{6,}\s*/,'').replace(/\s*\d{6,}\s*$/,'').trim()).split(' ').filter(Boolean);
   const out=[w[0]];for(const p of w.slice(1)){if(/^(de|da|do|dos|das|e|d')$/i.test(p))continue;out.push(p);break}return out.filter(Boolean).join(' ')};
+// Como o dinheiro saiu ou entrou: Débito, Crédito, Pix, Boleto… (no lugar do genérico "Saída"/"Entrada")
+function payLabel(t){const x=normS([t.raw,t.name,t.hist].join(' ')),out=t.v<0;
+  if(/aplica/.test(x))return'Aplicação';if(/resgate/.test(x))return'Resgate';
+  if(/estorno|chargeback/.test(x))return'Estorno';if(/pix devolvid|devolucao pix|pix .*devolvid/.test(x))return out?'Pix devolvido por você':'Pix devolvido';
+  if(/compra no debito|debito (visa|master|elo)|cartao de debito/.test(x))return'Débito';if(/compra no credito|cartao de credito|credito (visa|master|elo)/.test(x))return'Crédito';
+  if(/debito automatico/.test(x))return'Débito automático';if(/pagamento (de )?fatura|fatura do cartao/.test(x))return'Fatura do cartão';
+  if(/boleto|pagamento de titulo|pagamento de conta/.test(x))return'Boleto';if(/\bpix\b/.test(x))return out?'Pix enviado':'Pix recebido';
+  if(/\bted\b|\bdoc\b|transferencia/.test(x))return out?'Transferência enviada':'Transferência recebida';
+  if(/saque/.test(x))return'Saque';if(/tarifa|anuidade/.test(x))return'Tarifa';if(/cashback/.test(x))return'Cashback';if(/salario|folha/.test(x))return'Salário';if(/rendimento|juros/.test(x))return'Rendimento';
+  return t.hist||(out?'Saída':'Entrada')}
 function friendlyName(t){
   const name=String(t.name||''),m=String(t.merchant||''),raw=String(t.raw||''),all=normS([m,name,raw].join(' ')),out=t.v<0;
   const dev=/devolvid|devolu/i.test(raw)||/^devolvido\s*-\s*/i.test(name);const who=name.replace(/^devolvido\s*-\s*/i,'');
@@ -987,7 +997,7 @@ function renderBankSheet(){
     for(const t of txs){if(t.date!==last){last=t.date;h+=`<div class="bday">${esc(dayName(t.date))}</div>`}
       const isIn=t.v>0,caix=/aplica|resgate/i.test(t.hist),isSeen=seen.has(t.h)||seen.has(fpOf(t)),tracked=!!S.docs[t.date.slice(0,7)],nw=!isSeen&&tracked;
       const tag=isSeen?(caix?'<span class="tag mu">Caixinha</span>':'<span class="tag ok">No app</span>'):tracked?'<span class="tag new">Novo</span>':'<span class="tag mu">Fora do app</span>';
-      h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.fn||t.name)}</b><small>${esc(t.hist)}${t.time?' · '+t.time:''}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
+      h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.fn||t.name)}</b><small>${esc(t.pay||payLabel(t))}${t.time?' · '+t.time:''}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
     h+=`</div>`}
   const cx=it.consentExpiresAt?new Date(it.consentExpiresAt):null;
   const C=[['Situação',st.t],['O Pluggy buscou no banco',it.lastUpdatedAt?whenTxt(it.lastUpdatedAt):'—'],['Próxima busca',nextBankTxt()||'—'],['Autorização vale até',cx&&!isNaN(cx)?cx.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}):'—'],['O site conferiu o Pluggy',whenTxt(new Date(BANK.at).toISOString())]];
@@ -1128,7 +1138,7 @@ function renderImport(){
   if(IMP.stage==='q'){
     const t=IMP.queue[IMP.i];if(!t){IMP.stage='done';return renderImport()}
     const out=t.v<0,k=t.date.slice(0,7),d=S.docs[k]||EMPTY,sel=IMP.sel||{};
-    let h=impTop(`${IMP.i+1} de ${IMP.queue.length}`,'<button class="link b" type="submit">Salvar</button>')+`<div class="qhead"><span class="qv ${out?'out':'in'}">${out?'−':'+'} ${money(Math.abs(t.v))}</span><b>${esc(t.fn||t.name)}</b><small>${t.fn&&t.fn!==t.name?esc(t.name)+'<br>':''}${esc(t.hist)} · ${esc(dayName(t.date))}</small></div>
+    let h=impTop(`${IMP.i+1} de ${IMP.queue.length}`,'<button class="link b" type="submit">Salvar</button>')+`<div class="qhead"><span class="qv ${out?'out':'in'}">${out?'−':'+'} ${money(Math.abs(t.v))}</span><b>${esc(t.fn||t.name)}</b><small>${t.fn&&t.fn!==t.name?esc(t.name)+'<br>':''}${esc(t.pay||payLabel(t))} · ${esc(dayName(t.date))}${t.time?' · '+t.time:''}</small></div>
     <div class="fg">${field('q-desc','Descrição','<input id="q-desc" name="desc" type="text" maxlength="80">')}</div>`;
     if(out){const bl=d.bills.filter(b=>b.track&&(!b.paid||b.man>0)),mm=manualMatches(t).slice(0,3);
       if(mm.length)h+=`<p class="qlab">Você já anotou esse gasto?</p><div class="qchips">${mm.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="link" data-qv="${esc(v)}" aria-pressed="${sel.kind==='link'&&sel.link===v}">É este: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
@@ -1165,7 +1175,7 @@ async function fetchBank(fromM){
   try{const r=await fetch(cfg.worker.replace(/\/$/,'')+'/sync?from='+from,{headers:{Authorization:'Bearer '+tok},signal:ctl.signal});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
     const all=(Array.isArray(j.transactions)?j.transactions:[]).filter(t=>t&&typeof t.h==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&Number.isFinite(+t.v)&&+t.v!==0)
-      .map(t=>{const x={h:String(t.h),date:t.date,hist:String(t.hist||''),name:niceName(t.name),v:Math.round(+t.v*100)/100,...(/^\d{2}:\d{2}$/.test(t.time)?{time:t.time}:{})};x.fn=friendlyName({...x,name:String(t.name||''),raw:String(t.raw||''),doc:String(t.doc||''),merchant:String(t.merchant||'')}).slice(0,80);return x}).sort((a,b)=>a.date.localeCompare(b.date));
+      .map(t=>{const x={h:String(t.h),date:t.date,hist:String(t.hist||''),name:niceName(t.name),v:Math.round(+t.v*100)/100,...(/^\d{2}:\d{2}$/.test(t.time)?{time:t.time}:{})};x.fn=friendlyName({...x,name:String(t.name||''),raw:String(t.raw||''),doc:String(t.doc||''),merchant:String(t.merchant||'')}).slice(0,80);x.pay=payLabel({...x,raw:String(t.raw||'')});return x}).sort((a,b)=>a.date.localeCompare(b.date));
     try{localStorage.setItem('fin:lastSync',String(Date.now()))}catch(e){}
     const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
     BANK={at:Date.now(),item:j.item&&typeof j.item==='object'?j.item:null,accounts:A(j.accounts),cards:A(j.cards),investments:Array.isArray(j.investments)?A(j.investments):null,txs:all.filter((t,i)=>i>=all.length-160||t.date>=keyOf(new Date())+'-01')};
