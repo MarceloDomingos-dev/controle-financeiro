@@ -636,7 +636,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='46';
+const APPV='47';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -982,7 +982,7 @@ function renderBankSheet(){
     if(ck.man>.004)L.push(['− Anotados à mão, sem par no banco',money(ck.man)]);
     L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp)]);
     h+=`<p class="qlab">Conferência com o app</p><div class="fg">${L.map((r,i)=>`<div class="arow${i>=L.length-2?' tot':''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div><p class="bnote ${ck.ok?'ok':'warn'}">${ck.ok?'Bate certinho: o que está no banco e o que está no app contam a mesma história.':esc(diffMsg(ck))}</p>`}
-  const txs=(BANK.txs||[]).slice().reverse().filter(t=>t.date>=addMonth(tk,-1)+'-01').slice(0,60);
+  const txs=(BANK.txs||[]).slice().reverse().filter(t=>t.date>=addMonth(tk,-1)+'-01').sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||'')).slice(0,60); // mais recentes primeiro, também dentro do dia
   if(txs.length){let last='';h+=`<p class="qlab">Extrato do banco</p><div class="fg">`;
     for(const t of txs){if(t.date!==last){last=t.date;h+=`<div class="bday">${esc(dayName(t.date))}</div>`}
       const isIn=t.v>0,caix=/aplica|resgate/i.test(t.hist),isSeen=seen.has(t.h)||seen.has(fpOf(t)),tracked=!!S.docs[t.date.slice(0,7)],nw=!isSeen&&tracked;
