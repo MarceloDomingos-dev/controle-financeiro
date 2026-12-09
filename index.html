@@ -111,7 +111,8 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .pill{display:inline-block;padding:5px 13px;border-radius:99px;background:color-mix(in srgb,var(--rc) 15%,#fff);color:var(--pc);font-weight:600;font-size:15px}
 .hero p{margin:8px auto 0;font-size:15px;line-height:1.4;max-width:34ch}
 .lg{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin-top:8px}
-.mkl{position:absolute;z-index:2;transform:translate(-50%,-50%);font-size:11.5px;font-weight:600;line-height:1;color:var(--mute);background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 8px;white-space:nowrap;box-shadow:0 2px 8px -3px rgba(0,0,0,.18);pointer-events:none}
+.mkl{position:absolute;z-index:2;transform:translate(-50%,-50%);font-size:11.5px;font-weight:600;line-height:1.15;color:var(--mute);background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 8px;white-space:nowrap;box-shadow:0 2px 8px -3px rgba(0,0,0,.18);pointer-events:none;letter-spacing:-.01em}
+.mkl.two{white-space:normal;width:min-content;text-align:center;border-radius:10px;padding:4px 7px}
 .setup{display:grid;gap:10px}.setup p{margin:0}.acts{display:grid;gap:10px;margin-top:4px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tile{background:var(--card);border-radius:18px;padding:14px 16px;border:1px solid var(--line);box-shadow:var(--sh)}
@@ -553,9 +554,14 @@ function render(){
 // O valor do anel ocupa no máximo ~64% da largura do círculo; valores compridos diminuem a fonte.
 // Etiqueta "ritmo ideal" encostada na bolinha, sempre por fora do anel
 let MKA=null;
-function placeMk(){const L=$('#mkL'),R=L&&L.closest('.ring');if(!R||MKA==null||L.hidden)return;const W=R.clientWidth,k=W/220,ux=Math.cos(MKA),uy=Math.sin(MKA),w=L.offsetWidth,h=L.offsetHeight,ext=Math.abs(ux)*w/2+Math.abs(uy)*h/2;
-  const r=(92+8)*k+6+ext,y=W/2+uy*r;L.style.left=(W/2+ux*r).toFixed(1)+'px';L.style.top=y.toFixed(1)+'px';
-  R.style.marginBottom=Math.max(0,Math.ceil(y+h/2-W+4))+'px'; R.style.marginTop=Math.max(0,Math.ceil(h/2-y-6))+'px'} // sempre por fora do anel: abre espaço embaixo/em cima quando precisa
+function placeMk(){const L=$('#mkL'),R=L&&L.closest('.ring'),H=R&&R.closest('.hero');if(!R||MKA==null||L.hidden)return;
+  const W=R.clientWidth,k=W/220,ux=Math.cos(MKA),uy=Math.sin(MKA),rr=R.getBoundingClientRect(),hr=H.getBoundingClientRect();
+  // nas laterais a etiqueta quebra em duas linhas para caber entre o anel e a borda do cartão
+  L.classList.toggle('two',Math.abs(ux)>.45);const w=L.offsetWidth,h=L.offsetHeight,ext=Math.abs(ux)*w/2+Math.abs(uy)*h/2;
+  const r=(92+9)*k+5+ext;let x=W/2+ux*r,y=W/2+uy*r;
+  const pad=parseFloat(getComputedStyle(H).paddingLeft)||20,minX=hr.left-rr.left+pad+w/2,maxX=hr.right-rr.left-pad-w/2;x=Math.min(Math.max(x,minX),maxX); // mesma sobra do conteúdo do cartão: nunca encosta na borda
+  L.style.left=x.toFixed(1)+'px';L.style.top=y.toFixed(1)+'px';
+  R.style.marginBottom=Math.max(0,Math.ceil(y+h/2-W+4))+'px';R.style.marginTop=Math.max(0,Math.ceil(h/2-y-6))+'px'} // sempre por fora do anel: abre espaço embaixo/em cima quando precisa
 function fitRing(){placeMk();setTimeout(placeMk,300);const b=$('#hV'),r=b&&b.closest('.ring');if(!r||!r.clientWidth)return;b.style.fontSize='';
   const max=r.clientWidth*.64;let fs=parseFloat(getComputedStyle(b).fontSize)||24;let n=0;while(b.scrollWidth>max&&fs>13&&n++<30){fs-=.5;b.style.fontSize=fs+'px'}}
 addEventListener('resize',()=>fitRing());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitRing());
@@ -651,7 +657,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='55';
+const APPV='56';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
