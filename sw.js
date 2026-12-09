@@ -1,6 +1,6 @@
 // Guarda só os arquivos do próprio app para abrir rápido e sem internet.
 // Dados (Firebase) e o banco (Cloudflare/Pluggy) nunca passam por este cache.
-const CACHE = 'fin-v48';
+const CACHE = 'fin-v49';
 const SHELL = ['./', './index.html', './config.js', './i18n-dict.js', './i18n.js', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
