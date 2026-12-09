@@ -121,6 +121,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .bar{height:8px;border-radius:9px;background:var(--fill);overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;border-radius:9px;background:var(--g);transition:width .6s}
 .bar i.warn{background:#ff9f0a}.bar i.bad{background:#ff3b30}
+.dv{margin-bottom:12px}.dvh{width:100%;padding:12px 16px!important;border-radius:0!important;border-bottom:1px solid var(--line)!important}.dvh .chev{width:18px;height:18px;color:var(--dim);flex:none;margin-inline-start:6px}
 .group{background:var(--card);border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--sh)}
 .row{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:50px;width:100%;border:0;background:none;text-align:start}
 .row+.row{border-top:1px solid var(--line)}
@@ -210,7 +211,7 @@ a.btn{text-decoration:none}
 <section class="view" id="renda" aria-label="Renda">
   <div class="sec"><h2>Renda</h2><span class="mute nw" id="rSum"></span></div>
   <div class="group" id="rlist"></div>
-  <div id="arWrap" hidden><div class="sec"><h2>A receber</h2><span class="mute nw" id="arSum"></span></div><div class="group" id="arList"></div></div>
+  <div id="arWrap" hidden><div class="sec"><h2>Divisões</h2><span class="mute nw" id="arSum"></span></div><div id="arList"></div></div>
   <div class="card inv" id="invBox"></div>
 </section>
 
@@ -634,7 +635,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='44';
+const APPV='45';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -1283,10 +1284,14 @@ function delItem(){
   toast(noun,()=>{const dd=ensure(u.k);dd[u.ln].splice(Math.min(u.idx,dd[u.ln].length),0,u.it);if(u.g&&!dd.groups.some(g=>g.id===u.g.id))dd.groups.push(u.g);regroup(dd);save(u.k);render()});
 }
 // Partes de gastos divididos: as deste mês e as que ainda faltam receber de meses anteriores
-function renderShares(){const L=[];for(const k of keys().filter(x=>x<=S.month)){const d=S.docs[k];for(const g of d.groups){const e=d.expenses.filter(x=>x.grp===g.id).sort((a,b)=>b.total-a.total)[0];if(!e)continue;for(const p of g.shares)if(k===S.month||!p.got)L.push({k,e,g,p})}}
-  $('#arWrap').hidden=!L.length;if(!L.length)return;const pend=L.filter(x=>!x.p.got).reduce((a,x)=>a+x.p.v,0);
-  $('#arSum').textContent=pend>0?`falta ${money(pend)}`:'tudo recebido';
-  $('#arList').innerHTML=L.sort((a,b)=>(a.p.got?1:0)-(b.p.got?1:0)||b.e.date.localeCompare(a.e.date)).map(({k,e,g,p})=>`<div class="it"><button class="tg" data-tg="share" data-id="${esc(k+'|'+g.id+'|'+p.id)}" aria-pressed="${p.got}" aria-label="${p.got?'Marcar como não recebido':'Marcar como recebido'}: ${esc(p.who)}"><i></i></button><button class="itm" data-edit="expense" data-id="${esc(e.id)}" data-k="${esc(k)}"><span class="t"><b data-ut>${esc(p.who)}</b><small><span data-ut>${esc(g.name||e.desc||catOf(e.cat).n)}</span> · ${esc(shortDate(e.date))} · ${p.got?'já recebi':'a receber'}</small></span><span class="a${p.got?'':' mu'}">${money(p.v)}</span></button></div>`).join('')}
+function renderShares(){
+  // Divisões do mês aberto e, de meses anteriores, as que ainda têm alguém para pagar
+  const G=[];for(const k of keys().filter(x=>x<=S.month)){const d=S.docs[k];for(const g of d.groups){const its=d.expenses.filter(x=>x.grp===g.id);if(!its.length)continue;if(k===S.month||owedG(g)>0)G.push({k,d,g,its})}}
+  $('#arWrap').hidden=!S.loaded;if(!S.loaded)return;const pend=G.reduce((a,x)=>a+owedG(x.g),0);
+  $('#arSum').textContent=G.length?(pend>0?`falta receber ${money(pend)}`:'tudo recebido'):'';
+  if(!G.length){$('#arList').innerHTML='<p class="empty small" style="margin:0 4px">Para dividir uma conta com alguém, abra o gasto e ligue “Dividir com outras pessoas”. As divisões aparecem aqui.</p>';return}
+  $('#arList').innerHTML=G.sort((a,b)=>(owedG(b.g)>0)-(owedG(a.g)>0)||grpDate(b.d,b.g).localeCompare(grpDate(a.d,a.g))).map(({k,d,g,its})=>{const big=its.slice().sort((x,y)=>y.total-x.total)[0],tot=its.reduce((a,e)=>a+e.total,0),mine=its.reduce((a,e)=>a+e.amount,0),ow=owedG(g);
+    return`<div class="group dv"><button class="itm dvh" data-edit="expense" data-id="${esc(big.id)}" data-k="${esc(k)}" aria-label="Editar divisão ${esc(g.name||'')}"><span class="t"><b data-ut>${esc(g.name||big.desc||'Divisão')}</b><small>${esc(shortDate(grpDate(d,g)))} · ${its.length} ${its.length===1?'gasto':'gastos'} · total ${money(tot)} · sua parte ${money(mine)}</small></span><span class="a${ow>0?' mu':''}">${ow>0?'falta '+money(ow):'recebido'}</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>${g.shares.map(p=>`<div class="it"><button class="tg" data-tg="share" data-id="${esc(k+'|'+g.id+'|'+p.id)}" aria-pressed="${p.got}" aria-label="${p.got?'Marcar como não recebido':'Marcar como recebido'}: ${esc(p.who)}"><i></i></button><span class="itm"><span class="t"><b data-ut>${esc(p.who)}</b><small>${p.got?(p.bk?'já recebi · veio no banco':'já recebi'):'a receber'}</small></span><span class="a${p.got?'':' mu'}">${money(p.v)}</span></span></div>`).join('')}</div>`}).join('')}
 function toggle(kind,id){
   if(kind==='share'){if(!S.loaded||S.ro)return;const[k,gid,sid]=String(id).split('|'),g=S.docs[k]?.groups.find(x=>x.id===gid),p=g&&g.shares.find(x=>x.id===sid);if(!p)return;p.got=!p.got;if(!p.got)delete p.bk;save(k);render();return}
   if(!S.loaded||S.ro)return;const d=S.docs[S.month];if(!d)return;
