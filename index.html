@@ -13,6 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
+<script>if(window.top!==window.self){try{window.top.location.replace(window.self.location.href)}catch(e){document.documentElement.style.display="none"}}</script>
 <script src="config.js"></script>
 <script src="i18n-dict.js"></script>
 <script src="i18n.js"></script>
@@ -644,7 +645,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='50';
+const APPV='51';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -1356,7 +1357,10 @@ function loginMsg(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user
 async function signIn(){if(!FB)return;$('#lerr').textContent='';
   try{await FB.auth.signInWithPopup(PROVIDER())}
   catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request','auth/web-storage-unsupported'].includes(e.code)){try{await FB.auth.signInWithRedirect(PROVIDER())}catch(e2){$('#lerr').textContent=loginMsg(e2)}}else $('#lerr').textContent=loginMsg(e)}}
-async function signOut(){if(!FB)return;try{localStorage.removeItem('fin:lastSync');localStorage.removeItem('fin:bank')}catch(e){}BANK=null;PEND=[];await FB.auth.signOut();S.docs={};S.loaded=false;render()}
+async function signOut(){if(!FB)return;try{for(const k of Object.keys(localStorage))if(/^fin:(lastSync|bank|docs|ut|times|wishPlan)/.test(k))localStorage.removeItem(k)}catch(e){}BANK=null;PEND=[];
+  try{await FB.auth.signOut()}catch(e){}S.docs={};S.loaded=false;
+  try{if(FB.fs.terminate){await FB.fs.terminate();await FB.fs.clearPersistence()}}catch(e){} // a cópia offline dos dados sai do aparelho
+  location.reload()}
 function setTab(t){const sec=t==='renda'||t==='contas'?t:null;S.tab=sec?'mes':t;try{localStorage.setItem('fin:tab',S.tab)}catch(e){}render();
   if(sec)document.getElementById(sec).scrollIntoView({block:'start'});else window.scrollTo({top:0})}
 
