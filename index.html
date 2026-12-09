@@ -551,10 +551,11 @@ function render(){
 }
 
 // O valor do anel ocupa no máximo ~64% da largura do círculo; valores compridos diminuem a fonte.
-// Etiqueta "ritmo ideal" encostada na bolinha: por fora do anel (por dentro quando a bolinha está embaixo, para não bater no texto de baixo)
+// Etiqueta "ritmo ideal" encostada na bolinha, sempre por fora do anel
 let MKA=null;
 function placeMk(){const L=$('#mkL'),R=L&&L.closest('.ring');if(!R||MKA==null||L.hidden)return;const W=R.clientWidth,k=W/220,ux=Math.cos(MKA),uy=Math.sin(MKA),w=L.offsetWidth,h=L.offsetHeight,ext=Math.abs(ux)*w/2+Math.abs(uy)*h/2;
-  const r=uy>.6?(92-8)*k-6-ext:(92+8)*k+6+ext;L.style.left=(W/2+ux*r).toFixed(1)+'px';L.style.top=(W/2+uy*r).toFixed(1)+'px'}
+  const r=(92+8)*k+6+ext,y=W/2+uy*r;L.style.left=(W/2+ux*r).toFixed(1)+'px';L.style.top=y.toFixed(1)+'px';
+  R.style.marginBottom=Math.max(0,Math.ceil(y+h/2-W+4))+'px'; R.style.marginTop=Math.max(0,Math.ceil(h/2-y-6))+'px'} // sempre por fora do anel: abre espaço embaixo/em cima quando precisa
 function fitRing(){placeMk();setTimeout(placeMk,300);const b=$('#hV'),r=b&&b.closest('.ring');if(!r||!r.clientWidth)return;b.style.fontSize='';
   const max=r.clientWidth*.64;let fs=parseFloat(getComputedStyle(b).fontSize)||24;let n=0;while(b.scrollWidth>max&&fs>13&&n++<30){fs-=.5;b.style.fontSize=fs+'px'}}
 addEventListener('resize',()=>fitRing());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitRing());
@@ -650,7 +651,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='54';
+const APPV='55';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
