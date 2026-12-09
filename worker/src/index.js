@@ -10,6 +10,14 @@ const PLUGGY = 'https://api.pluggy.ai';
 const GOOGLE_KEYS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let keyCache = { keys: null, exp: 0 };
 let apiKeyCache = { key: null, exp: 0 };
+// Erro com mensagem pensada para aparecer no app. Qualquer outro erro vira uma mensagem genérica
+// (o detalhe técnico fica só no log da Cloudflare, nunca na resposta).
+class AppError extends Error {}
+function safeMsg(e) {
+  if (e instanceof AppError) return e.message;
+  console.error('erro interno:', e && e.stack || e);
+  return 'erro no servidor, tente de novo em instantes';
+}
 
 function cors(env) {
   return {
@@ -82,13 +90,13 @@ async function pluggyApiKey(env) {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ clientId: env.PLUGGY_CLIENT_ID, clientSecret: env.PLUGGY_CLIENT_SECRET }),
   });
-  if (!r.ok) throw new Error('Pluggy recusou as credenciais (' + r.status + ')');
+  if (!r.ok) throw new AppError('Pluggy recusou as credenciais (' + r.status + ')');
   apiKeyCache = { key: (await r.json()).apiKey, exp: Date.now() + 90 * 60 * 1000 };
   return apiKeyCache.key;
 }
 async function pj(path, key) {
   const r = await fetch(PLUGGY + path, { headers: { 'X-API-KEY': key, 'content-type': 'application/json' } });
-  if (!r.ok) throw new Error('Pluggy respondeu ' + r.status);
+  if (!r.ok) throw new AppError('Pluggy respondeu ' + r.status);
   return r.json();
 }
 function localDate(iso) {
@@ -194,7 +202,7 @@ function parseArray(r, n) {
   try { const a = JSON.parse(m[0]); return Array.isArray(a) && a.length === n && a.every(x => typeof x === 'string') ? a : null; } catch (e) { return null; }
 }
 async function translate(req, env) {
-  if (!env.AI) throw new Error('tradução não configurada no servidor');
+  if (!env.AI) throw new AppError('tradução não configurada no servidor');
   const body = await readJson(req, 16384).catch(e => { if (e.message === 'too-big') throw e; return {}; });
   const target = ['en', 'es'].includes(body.target) ? body.target : null;
   if (!target) return { error: 'idioma inválido' };
@@ -233,10 +241,10 @@ export default {
     if (await limited(env, 'USER_LIMIT', route)) return json({ error: 'muitos pedidos seguidos, espere um minuto' }, 429, env, { 'retry-after': '60' });
     if (route === 'translate') {
       try { return json(await translate(req, env), 200, env); }
-      catch (e) { return e.message === 'too-big' ? json({ error: 'pedido grande demais' }, 413, env) : json({ error: String(e.message || e) }, 502, env); }
+      catch (e) { return e.message === 'too-big' ? json({ error: 'pedido grande demais' }, 413, env) : json({ error: safeMsg(e) }, 502, env); }
     }
     if (!env.PLUGGY_CLIENT_SECRET) return json({ error: 'o client_secret ainda não foi configurado no servidor' }, 500, env);
     try { return json(await sync(url, env), 200, env); }
-    catch (e) { return json({ error: String(e.message || e) }, 502, env); }
+    catch (e) { return json({ error: safeMsg(e) }, 502, env); }
   },
 };
