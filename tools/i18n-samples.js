@@ -235,6 +235,7 @@ module.exports = {
     ['É estorno de um gasto?', 'Is it a refund of an expense?', '¿Es un reembolso de un gasto?'], ['Estorno de: Uber · 4 dez', 'Refund of: Uber · dez 4', 'Reembolso de: Uber · 4 dez'],
     ['Gasto até agora', 'Spent so far', 'Gastado hasta ahora'], ['Gasto no mês', 'Spent this month', 'Gastado en el mes'], ['para gastar no mês', 'to spend this month', 'para gastar en el mes'],
     ['Barbearia: 2 de 4 pagos', 'Barbearia: 2 of 4 paid', 'Barbearia: 2 de 4 pagados'],
+    ['ritmo ideal', 'ideal pace', 'ritmo ideal'],
     ['Débito', 'Debit', 'Débito'], ['Crédito', 'Credit', 'Crédito'], ['Boleto', 'Bank slip', 'Boleto'], ['Débito automático', 'Direct debit', 'Débito automático'], ['Fatura do cartão', 'Card bill', 'Factura de la tarjeta'],
     ['Transferência enviada', 'Transfer sent', 'Transferencia enviada'], ['Transferência recebida', 'Transfer received', 'Transferencia recibida'], ['Saque', 'Withdrawal', 'Retiro'], ['Tarifa', 'Fee', 'Tarifa'], ['Cashback', 'Cashback', 'Cashback'],
     ['Rendimento', 'Yield', 'Rendimiento'], ['Estorno', 'Refund', 'Reembolso'], ['Pix devolvido', 'Pix returned', 'Pix devuelto'], ['Pix devolvido por você', 'Pix you returned', 'Pix que devolviste'],
