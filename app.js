@@ -125,7 +125,7 @@ function dayName(ds){
   const s=dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s.charAt(0).toUpperCase()+s.slice(1);
 }
 const shortDate=ds=>{if(!ds)return'';const[,m,d]=ds.split('-').map(Number);return d+' '+MS[m-1]};
-const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b data-ut>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}${e.time?' · '+e.time:''}${e.fx?' · conta fixa, já descontada':''}${e.grp?(()=>{const dd=S.docs[e.date.slice(0,7)],g=grpOf(dd,e);return g?` · <span data-ut>${esc(g.name||'dividido')}</span> (dividido), total ${money(e.total)}`:''})():''}</small></span><span class="a${e.fx?' mu':''}">− ${money(e.amount)}</span></button>`};
+const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b data-ut>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}${e.time?' · '+e.time:''}${e.fx?' · já descontado na conta fixa':''}${e.grp?(()=>{const dd=S.docs[e.date.slice(0,7)],g=grpOf(dd,e);return g?` · <span data-ut>${esc(g.name||'dividido')}</span> (dividido), total ${money(e.total)}`:''})():''}</small></span><span class="a${e.fx?' mu':''}">− ${money(e.amount)}</span></button>`};
 const sortEx=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||(y.time||'').localeCompare(x.time||'')||y.t-x.t);
 
 function render(){
@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='62';
+const APPV='63';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);

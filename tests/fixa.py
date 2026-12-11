@@ -33,6 +33,6 @@ async def main():
         await pg.click("[data-tab=gastos], nav [data-tab=gastos]"); await pg.wait_for_timeout(500)
         lista=(await pg.inner_text('#glist')).replace('\n',' | '); resumo=await pg.inner_text('#gSum')
         print("LISTA:", lista[:300]); print("RESUMO:", resumo)
-        assert 'Barbearia' in lista and 'conta fixa' in lista and 'R$ 30,00 · 3 gastos' in resumo.replace('\xa0',' ')
+        assert 'Barbearia' in lista and 'já descontado na conta fixa' in lista and 'R$ 30,00 · 3 gastos' in resumo.replace('\xa0',' ')
         print("OK; ERRS",errs, "CSP:", await pg.evaluate("window.__V||[]")); await b.close()
 asyncio.run(main()); srv.shutdown()
