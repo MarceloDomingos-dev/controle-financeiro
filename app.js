@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='63';
+const APPV='64';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -422,6 +422,16 @@ const REFUND=/^(estorno|devolu[cç][aã]o|devolvido|reembolso|cancelamento|charg
 function refundTargets(t){if(t.v<=0)return[];const amt=t.v,k=t.date.slice(0,7),out=[];
   for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.fx||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<0||dd>45)continue;out.push({k:mk,e,dd})}}
   return out.sort((a,b)=>a.dd-b.dd||(b.e.bk?1:0)-(a.e.bk?1:0))}
+// Estorno parcial de app de transporte (Uber, 99): a corrida cancelada devolve só uma parte e o resto é a taxa de cancelamento.
+// Abate a corrida mais recente da mesma marca (até 3 dias antes) e o que sobra fica como gasto, a taxa.
+const isRefundTx=t=>t.v>0&&(REFUND.test(String(t.name||'').trim())||/devolvid|estorno|reembolso|chargeback|cancelamento/.test(normS([t.raw,t.name,t.hist].join(' '))));
+const rideBrand=x=>{const s=normS(x);return/\buber\b/.test(s)?'uber':/\b99\b/.test(s)?'99':''};
+// Estorno por Pix devolve a cobrança feita por Pix (a corrida cancelada); o débito no cartão é outra corrida
+const viaPix=(e,t)=>{const o=e.bk&&BANK?.txs?.find(x=>x.h===e.bk);return o?(/pix/i.test(o.pay||o.hist||'')===/pix/i.test(t.pay||t.hist||'')?0:1):1};
+function partialRefundTargets(t){if(!isRefundTx(t))return[];const br=rideBrand([t.merchant,t.name,t.raw].join(' '));if(!br)return[];const amt=t.v,k=t.date.slice(0,7),out=[];
+  for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.fx||!e.date||rideBrand(e.desc)!==br||paidOf(e)<=amt+.004)continue;const dd=dDiff(t.date,e.date);if(dd<0||dd>3)continue;out.push({k:mk,e,dd,part:1,px:viaPix(e,t)})}}
+  return out.sort((a,b)=>a.px-b.px||a.dd-b.dd||paidOf(a.e)-paidOf(b.e))}
+const allRefundTargets=t=>{const x=refundTargets(t);return x.length?x:partialRefundTargets(t)};
 // Pagamento de conta: saída com o valor exato de uma conta de parcela única ainda não paga (ou marcada à mão).
 function billTarget(t){if(t.v>=0)return null;const d=S.docs[t.date.slice(0,7)];if(!d)return null;const amt=-t.v;
   return d.bills.find(b=>b.track&&!b.outside&&b.parts===1&&b.amount>=20&&Math.abs(b.amount-amt)<.005&&(!b.paid||b.man>0))||null}
@@ -476,7 +486,7 @@ function shareTargets(t){if(t.v<=0)return[];const out=[],k=t.date.slice(0,7);
   return out.sort((a,b)=>(a.p.got?1:0)-(b.p.got?1:0)||a.dd-b.dd)}
 function autoRule(t){const L=rulesList(),h=L.find(r=>r.key==='hist:'+normS(t.hist));if(h)return h;
   if(t.v>0){const sh=shareTargets(t);if(sh.length===1||(sh.length>1&&sh[0].dd!==sh[1].dd))return{kind:'share',k:sh[0].k,gid:sh[0].g.id,sid:sh[0].p.id,desc:sh[0].p.who}}
-  if(t.v>0&&REFUND.test(String(t.name||'').trim())){const c=refundTargets(t)[0];if(c)return{kind:'refund',k:c.k,id:c.e.id,desc:c.e.desc}}
+  if(isRefundTx(t)){const c=allRefundTargets(t)[0];if(c&&(c.part||REFUND.test(String(t.name||'').trim())))return{kind:'refund',k:c.k,id:c.e.id,desc:c.e.desc}}
   const r=isGeneric(t)?null:L.find(x=>x.key===txKey(t))||L.find(x=>x.key===rawKey(t));
   if(t.v<0&&(!r||r.kind==='expense')){const b=billTarget(t);if(b)return{kind:'bill',bill:b.name}}
   return r||null}
@@ -781,7 +791,7 @@ function renderImport(){
       if(mm.length)h+=`<p class="qlab">Você já anotou esse gasto?</p><div class="qchips">${mm.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="link" data-qv="${esc(v)}" aria-pressed="${sel.kind==='link'&&sel.link===v}">É este: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
       h+=`<p class="qlab">${mm.length?'Ou é um gasto novo do dia a dia?':'É um gasto do dia a dia?'}</p><div class="cats">${CATS.map(x=>`<button type="button" class="cat${sel.kind==='expense'&&sel.cat===x.id?' on':''}" data-qk="expense" data-qv="${x.id}">${ico(x)}<span>${x.n}</span></button>`).join('')}</div>`;
       if(bl.length)h+=`<p class="qlab">Ou é o pagamento de uma conta fixa?</p><div class="qchips">${bl.map(b=>`<button type="button" class="chip" data-qk="bill" data-qv="${esc(b.name)}" aria-pressed="${sel.kind==='bill'&&sel.bill===b.name}">${esc(b.name)}${b.parts>1?` · ${b.paidN}/${b.parts}`:''}${b.man>0?' · marcada à mão':''}</button>`).join('')}</div>`}
-    else{const il=d.incomes.filter(i=>!i.received||!linked(i)),rf=refundTargets(t).slice(0,3),shs=shareTargets(t).slice(0,3);
+    else{const il=d.incomes.filter(i=>!i.received||!linked(i)),rf=allRefundTargets(t).slice(0,3),shs=shareTargets(t).slice(0,3);
       if(shs.length)h+=`<p class="qlab">É a parte de alguém num gasto dividido?</p><div class="qchips">${shs.map(m=>{const v=m.k+'|'+m.g.id+'|'+m.p.id;return`<button type="button" class="chip" data-qk="share" data-qv="${esc(v)}" aria-pressed="${sel.kind==='share'&&sel.share===v}">${esc(m.p.who||'Alguém')} · ${esc(m.g.name||'gasto dividido')}</button>`}).join('')}</div>`;
       if(rf.length)h+=`<p class="qlab">É estorno de um gasto?</p><div class="qchips">${rf.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="refund" data-qv="${esc(v)}" aria-pressed="${sel.kind==='refund'&&sel.ref===v}">Estorno de: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
       h+=`<p class="qlab">Que renda é essa?</p><div class="qchips">${il.map(i=>`<button type="button" class="chip" data-qk="income" data-qv="${esc(i.name)}" aria-pressed="${sel.kind==='income'&&sel.income===i.name}">${esc(i.name)} · ${i.received?'já marcada':money(i.amount)}</button>`).join('')}<button type="button" class="chip" data-qk="newincome" aria-pressed="${sel.kind==='newincome'}">Nova renda</button></div>`;
