@@ -49,7 +49,7 @@ function norm(d){
     bills:A(d.bills).map((b,n)=>{const parts=Math.max(1,Math.min(31,Math.round(+b.parts)||1)),pn=b.paidN!=null&&Number.isFinite(+b.paidN)?Math.round(+b.paidN):(b.paid?parts:0),paidN=Math.max(0,Math.min(parts,pn));
       return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:+b.amount||0,day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0)),card:b.card==null?/cart[aã]o|fatura/i.test(String(b.name||'')):!!b.card}}),
     seen:Array.isArray(d.seen)?d.seen.filter(x=>typeof x==='string').slice(-4000):[],
-    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:catFix(e.cat,e.desc),amount:+e.amount||0,t:+e.t||0,...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{}),...(/^\d{2}:\d{2}$/.test(e.time)?{time:e.time}:{}),...normSplit(e)})),
+    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:catFix(e.cat,e.desc),amount:+e.amount||0,t:+e.t||0,...(e.fx?{fx:1}:{}),...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{}),...(/^\d{2}:\d{2}$/.test(e.time)?{time:e.time}:{}),...normSplit(e)})),
     groups:A(d.groups).map((g,n)=>({id:String(g.id||'g'+n),name:String(g.name||'').slice(0,60),shares:normShares(g.shares)}))});
 }
 // Divisão: um grupo junta um ou mais gastos (ex.: churrasco = mercado + açougue + sorveteria) e guarda as partes dos outros.
@@ -79,7 +79,7 @@ function calc(k){
   const sm=a=>a.reduce((s,x)=>s+x.amount,0);
   const prev=sm(inc),rec=sm(inc.filter(i=>i.received)),sal=sm(inc.filter(i=>i.type==='salario'));
   const fix=sm(bills.filter(b=>!b.outside&&!b.card)),card=sm(bills.filter(b=>!b.outside&&b.card)),fora=sm(bills.filter(b=>b.outside));
-  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,gasto=sm(ex),disp=sobra-gasto;
+  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,gasto=sm(ex.filter(x=>!x.fx)),disp=sobra-gasto;
   const dim=dimOf(k),tk=keyOf(new Date()),phase=k<tk?'past':k>tk?'future':'now';
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
@@ -103,8 +103,8 @@ function status(c){
   return{k:'good',t:'Gastando pouco',s:`Gastou ${money(c.gasto)} até hoje e o ritmo permitia ${money(c.exp)}. Está sobrando ${money(-diff)}.`};
 }
 function weeksOf(k){const[y,m]=ym(k),dim=dimOf(k),out=[];let a=1;while(a<=dim){const dow=(new Date(y,m-1,a).getDay()+6)%7,b=Math.min(dim,a+6-dow);out.push({a,b});a=b+1}return out}
-function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}return a}
-function catTotals(c){const m={};for(const e of c.ex)m[e.cat]=(m[e.cat]||0)+e.amount;return CATS.filter(x=>m[x.id]>0).map(x=>({...x,v:m[x.id]})).sort((a,b)=>b.v-a.v)}
+function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(!e.fx&&e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}return a}
+function catTotals(c){const m={};for(const e of c.ex)if(!e.fx)m[e.cat]=(m[e.cat]||0)+e.amount;return CATS.filter(x=>m[x.id]>0).map(x=>({...x,v:m[x.id]})).sort((a,b)=>b.v-a.v)}
 const keys=()=>Object.keys(S.docs).filter(isKey).sort();
 const prevKey=k=>keys().filter(x=>x<k).pop();
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
@@ -125,7 +125,7 @@ function dayName(ds){
   const s=dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s.charAt(0).toUpperCase()+s.slice(1);
 }
 const shortDate=ds=>{if(!ds)return'';const[,m,d]=ds.split('-').map(Number);return d+' '+MS[m-1]};
-const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b data-ut>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}${e.time?' · '+e.time:''}${e.grp?(()=>{const dd=S.docs[e.date.slice(0,7)],g=grpOf(dd,e);return g?` · <span data-ut>${esc(g.name||'dividido')}</span> (dividido), total ${money(e.total)}`:''})():''}</small></span><span class="a">− ${money(e.amount)}</span></button>`};
+const exItem=(e,withDate)=>{const c=catOf(e.cat);return`<button class="it" data-edit="expense" data-id="${esc(e.id)}">${ico(c)}<span class="t"><b data-ut>${esc(e.desc||c.n)}</b><small>${esc(c.n)}${withDate&&e.date?' · '+esc(shortDate(e.date)):''}${e.time?' · '+e.time:''}${e.fx?' · conta fixa, já descontada':''}${e.grp?(()=>{const dd=S.docs[e.date.slice(0,7)],g=grpOf(dd,e);return g?` · <span data-ut>${esc(g.name||'dividido')}</span> (dividido), total ${money(e.total)}`:''})():''}</small></span><span class="a${e.fx?' mu':''}">− ${money(e.amount)}</span></button>`};
 const sortEx=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||(y.time||'').localeCompare(x.time||'')||y.t-x.t);
 
 function render(){
@@ -191,13 +191,13 @@ function renderHome(c){
 function renderGastos(c){
   const q=S.q.trim().toLowerCase();
   const list=sortEx(c.ex.filter(e=>(!S.cat||e.cat===S.cat)&&(!q||e.desc.toLowerCase().includes(q)||catOf(e.cat).n.toLowerCase().includes(q))));
-  const tot=list.reduce((s,e)=>s+e.amount,0);
+  const tot=list.reduce((s,e)=>s+(e.fx?0:e.amount),0);
   $('#gSum').textContent=list.length?`${money(tot)} · ${list.length} ${list.length===1?'gasto':'gastos'}`:'';
   $('#chips').innerHTML=`<button class="chip" data-chip="" aria-pressed="${!S.cat}">Todas</button>`+CATS.map(x=>`<button class="chip" data-chip="${x.id}" aria-pressed="${S.cat===x.id}">${x.n}</button>`).join('');
   if(!S.loaded){$('#glist').innerHTML='<p class="empty">Carregando…</p>';return}
   if(!list.length){$('#glist').innerHTML=`<p class="empty">${c.ex.length?'Nenhum gasto encontrado com esse filtro.':'Nenhum gasto neste mês ainda.'}</p><button class="addrow" data-add="expense">${PLUS}Adicionar gasto</button>`;return}
   let h='',cur=null;
-  for(const e of list){if(e.date!==cur){cur=e.date;const dt=list.filter(x=>x.date===cur).reduce((s,x)=>s+x.amount,0);h+=`<div class="dayh"><span>${esc(dayName(cur))}</span><span class="nw">${money(dt)}</span></div>`}h+=exItem(e,false)}
+  for(const e of list){if(e.date!==cur){cur=e.date;const dt=list.filter(x=>x.date===cur).reduce((s,x)=>s+(x.fx?0:x.amount),0);h+=`<div class="dayh"><span>${esc(dayName(cur))}</span><span class="nw">${money(dt)}</span></div>`}h+=exItem(e,false)}
   $('#glist').innerHTML=h;
 }
 
@@ -219,7 +219,7 @@ function renderGraf(c){
   $('#donut').classList.toggle('has',!!sc);
   $('#donut').innerHTML=`<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--fill)" stroke-width="26"/>${segs}</svg><div class="dnc">${sc?`<span>${sc.n}</span><b>${money(sc.v)}</b><span>${pct(sc.v/tot)}</span>`:`<span>${tot>0?'Total':'Sem gastos'}</span><b>${money(tot)}</b>`}</div>`;
   $('#catRows').innerHTML=cats.length?cats.map(x=>`<button class="crow" data-catf="${x.id}">${ico(x)}<span class="cn">${x.n} <span class="mute">${pct(x.v/tot)}</span></span><span class="cv">${money(x.v)}</span><span class="cp"><i style="width:${(x.v/cats[0].v*100).toFixed(1)}%;background:${x.c}"></i></span></button>`).join(''):'<p class="mute" style="margin:0;font-size:15px">Os gastos que você anotar aparecem aqui divididos por categoria.</p>';
-  const top=c.ex.slice().sort((a,b)=>b.amount-a.amount).slice(0,5);
+  const top=c.ex.filter(e=>!e.fx).slice().sort((a,b)=>b.amount-a.amount).slice(0,5);
   $('#topList').innerHTML=top.length?top.map(e=>exItem(e,true)).join(''):'<p class="empty">Nada por aqui ainda.</p>';
   const da=daily(c),fr=Math.max(c.sobra,0);
   $('#weeks').innerHTML=weeksOf(S.month).map(w=>{let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];const o=fr/c.dim*(w.b-w.a+1),r=o>0?g/o:(g>0?2:0);
@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='61';
+const APPV='62';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -420,7 +420,7 @@ function ruleFor(t){const L=rulesList();return L.find(r=>r.key==='hist:'+normS(t
 // Estorno/devolução: dinheiro que volta abate o gasto de mesmo valor (até 45 dias antes).
 const REFUND=/^(estorno|devolu[cç][aã]o|devolvido|reembolso|cancelamento|chargeback)\b/i;
 function refundTargets(t){if(t.v<=0)return[];const amt=t.v,k=t.date.slice(0,7),out=[];
-  for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<0||dd>45)continue;out.push({k:mk,e,dd})}}
+  for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.fx||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<0||dd>45)continue;out.push({k:mk,e,dd})}}
   return out.sort((a,b)=>a.dd-b.dd||(b.e.bk?1:0)-(a.e.bk?1:0))}
 // Pagamento de conta: saída com o valor exato de uma conta de parcela única ainda não paga (ou marcada à mão).
 function billTarget(t){if(t.v>=0)return null;const d=S.docs[t.date.slice(0,7)];if(!d)return null;const amt=-t.v;
@@ -525,7 +525,9 @@ function applyTx(t,a){
     else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.fn||cleanBankName(t.name)).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h,...(t.time?{time:t.time}:{})})}
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
     if(b){if(b.man>0)b.man--;else{b.paidN=Math.min(b.parts,b.paidN+1);b.paid=b.paidN>=b.parts}}
-    else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0})}
+    else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0});
+    if(!d.expenses.some(x=>x.bk===t.h)) // só registro em Gastos (fx): o valor já saiu pela conta fixa e não conta de novo
+      d.expenses.push({id:'f'+t.h,date:t.date,desc:String(b?b.name:a.bill).slice(0,80),cat:'outros',amount:amt,t:Date.now(),fx:1,bk:t.h,...(t.time?{time:t.time}:{})})}
   else if(a.kind==='share'){const g=S.docs[a.k]?.groups.find(x=>x.id===a.gid),p=g&&g.shares.find(x=>x.id===a.sid);if(p){p.got=true;p.bk=t.h;if(a.k!==k)save(a.k)}}
   else if(a.kind==='income'){const nm=x=>normS(x.name)===normS(a.income),i=d.incomes.find(x=>nm(x)&&!x.received)||d.incomes.find(x=>nm(x)&&x.received&&!linked(x));
     if(i){i.received=true;i.amount=amt;i.bk=t.h}else d.incomes.push({id:uid(),name:(a.income||t.name).slice(0,60),type:TYPES[a.type]?a.type:'outro',amount:amt,day,bd:false,received:true,bk:t.h})}
@@ -894,7 +896,7 @@ function submitSheet(ev){
       const dk=S.docs[tk]||EMPTY;gx=[...(SH.gx||[])].filter(id2=>dk.expenses.some(x=>x.id===id2));
       const tot=amount+dk.expenses.filter(x=>gx.includes(x.id)).reduce((a2,x)=>a2+(x.total||x.amount),0);
       if(split.reduce((a2,x)=>a2+x.v,0)>tot+.004){err.textContent='As partes dos outros passam do total.';return}}
-    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now(),...(old?.bk?{bk:old.bk}:{}),...(old?.xbk?{xbk:old.xbk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
+    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now(),...(old?.fx?{fx:1}:{}),...(old?.bk?{bk:old.bk}:{}),...(old?.xbk?{xbk:old.xbk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
     if(old&&tk!==SH.k){const a2=dOld.expenses;a2.splice(a2.indexOf(old),1);regroup(dOld);save(SH.k)}
     const d=ensure(tk);
     if(split.length){let g=gOld&&tk===SH.k?gOld:null;if(!g){g={id:uid(),name:'',shares:[]};d.groups.push(g)}
