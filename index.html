@@ -81,7 +81,7 @@ h2{font-size:20px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em
 .col{display:contents}.view,.stack{display:grid;gap:16px;align-content:start}
 .sec{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding:0 4px;margin-bottom:-6px;min-height:44px}.sec>.nw{white-space:normal;text-align:end;margin-inline-start:auto}
 .link{border:0;background:none;color:var(--gt);font-weight:500;min-height:44px;padding:0 4px;white-space:nowrap}
-@media(max-width:999px){.view{display:none}body[data-tab=home] #home,body[data-tab=gastos] #gastos,body[data-tab=graf] #graf,body[data-tab=mes] #renda,body[data-tab=mes] #contas{display:grid}.desk{display:none!important}}
+@media(max-width:999px){.view{display:none}body[data-tab=home] #home,body[data-tab=gastos] #gastos,body[data-tab=graf] #graf,body[data-tab=mes] #renda,body[data-tab=mes] #contas,body[data-tab=rotina] #rotina{display:grid}.desk{display:none!important}}
 #renda,#contas{scroll-margin-top:calc(env(safe-area-inset-top) + 76px)}
 @media(min-width:1000px){.app{max-width:1440px;padding-bottom:48px;grid-template-columns:minmax(0,360px) minmax(0,1fr);grid-template-areas:"c1 c2" "c1 c3" "h h";grid-template-rows:auto 1fr auto;align-items:start;gap:20px}.col{display:grid;gap:20px;align-content:start}.c1{grid-area:c1}.c2{grid-area:c2}.c3{grid-area:c3}#histSec{grid-area:h;display:grid;gap:12px}.mob{display:none!important}}
 @media(min-width:1320px){.app{grid-template-columns:minmax(0,370px) minmax(0,1fr) minmax(0,360px);grid-template-areas:"c1 c2 c3" "h h h";grid-template-rows:auto auto}.c3{align-self:stretch}.c3>#gastos{position:sticky;top:76px}#glist{max-height:calc(100vh - 300px);overflow:auto}}
@@ -315,6 +315,35 @@ tr.on td{background:var(--gs)}td.neg{color:var(--r)}td.pos{color:var(--gt)}tfoot
     </div>
   </div>
 </section>
+<style>
+.rtn{gap:12px}.rtn .rtm{flex:none;width:46px;font-size:15px;font-weight:600;color:var(--mute)}
+.rtn .t{flex:1;min-width:0;display:grid;gap:1px}.rtn .t b{font-weight:600}.rtn .t small{font-size:13px;color:var(--mute);line-height:1.3}
+.rtn .rck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--dim);display:grid;place-items:center;color:#fff;transition:background .2s,border-color .2s}
+.rtn .rck svg{width:16px;height:16px;opacity:0;transition:opacity .15s}
+.rtn.dn .rck{background:var(--btn);border-color:var(--btn)}.rtn.dn .rck svg{opacity:1}.rtn.dn .t b{color:var(--mute)}
+.rtn.now{background:var(--gs)}.rtn.free{opacity:.8}
+.rnow{display:inline-block;margin-inline-start:8px;padding:2px 9px;border-radius:99px;background:var(--btn);color:var(--btnt);font-size:12px;font-weight:600;vertical-align:1px}
+.rm .rbd{flex:none;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}.rm .rbd.on{color:var(--gt)}
+.rm.today{background:var(--gs)}
+.rmv{display:flex;gap:2px;flex:none}.rmv button{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--gt);display:grid;place-items:center}.rmv button:disabled{color:var(--dim)}.rmv svg{width:20px;height:20px}
+@media(hover:hover){.rmv button:not(:disabled):hover{background:var(--fill)}}.rmv button:not(:disabled):active{background:var(--fill)}
+.rwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.rwk div{display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.rwk i{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:600;color:var(--mute)}
+.rwk i svg{width:16px;height:16px}.rwk .p i{border-color:var(--g);color:var(--gt);background:var(--gs)}.rwk .g i{background:var(--btn);border-color:var(--btn);color:#fff}
+.rwk .h b{color:var(--ink)}.rwk .h i{box-shadow:0 0 0 3px color-mix(in srgb,var(--g) 30%,transparent)}
+.rnote{margin:0 6px;font-size:14px}
+</style>
+<section class="view" id="rotina" aria-label="Rotina">
+  <div class="sec"><h2>Rotina de hoje</h2><span class="mute nw" id="roDate"></span></div>
+  <div class="tiles" id="roTiles"></div>
+  <div class="group" id="roList"></div>
+  <div class="sec"><h2>Limpeza da casa</h2><button class="link" type="button" id="roEdit" data-roedit>Mudar a ordem</button></div>
+  <div class="group" id="roRooms"></div>
+  <p class="mute rnote" id="roNote"></p>
+  <div class="sec"><h2>Últimos 7 dias</h2></div>
+  <div class="card"><div class="rwk" id="roWeek"></div></div>
+</section>
 </div>
 
 <div class="col c3">
@@ -345,9 +374,9 @@ tr.on td{background:var(--gs)}td.neg{color:var(--r)}td.pos{color:var(--gt)}tfoot
 </main>
 
 <style>
-.tabs{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
-.tabs button{border:0;background:none;display:grid;justify-items:center;align-content:start;gap:1px;font-size:13px;line-height:1.15;white-space:nowrap;font-weight:500;color:var(--mute);min-height:52px;padding:5px 0 2px}
-.tabs button[aria-current=page]{color:var(--gt)}.tabs svg{width:26px;height:26px}
+.tabs{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:3fr 3fr 56px 2fr 2fr 2fr;padding:4px max(3px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
+.tabs button{border:0;background:none;display:grid;justify-items:center;align-content:start;gap:1px;font-size:12px;line-height:1.15;white-space:nowrap;font-weight:500;color:var(--mute);min-height:52px;padding:5px 0 2px}
+.tabs button[aria-current=page]{color:var(--gt)}@media(max-width:999px){body[data-tab=rotina] #prev,body[data-tab=rotina] #next{visibility:hidden}}.tabs svg{width:26px;height:26px}
 .tabs .plus{align-self:center;justify-self:center;width:50px;height:50px;min-height:0;margin:0;padding:0;border-radius:50%;background:var(--btn);color:var(--btnt);box-shadow:0 6px 14px -6px rgba(26,127,55,.6);display:grid;place-items:center;place-content:center;gap:0}
 .tabs .plus svg{width:26px;height:26px}.tabs .plus:active{opacity:1;transform:scale(.92)}
 @media(min-width:1000px){.tabs{display:none}}
@@ -358,6 +387,7 @@ tr.on td{background:var(--gs)}td.neg{color:var(--r)}td.pos{color:var(--gt)}tfoot
   <button class="plus" id="fab" aria-label="Adicionar gasto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-tab="graf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Gráficos</button>
   <button data-tab="mes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Mês</button>
+  <button data-tab="rotina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3.5h6v1M9 13.5l2.2 2.2L15.5 11"/></svg>Rotina</button>
 </nav>
 
 <style>

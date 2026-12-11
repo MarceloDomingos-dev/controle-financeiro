@@ -39,7 +39,7 @@ const PLUS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12"
 const LIST={expense:'expenses',income:'incomes',bill:'bills'};
 
 const S={docs:{},month:keyOf(new Date()),tab:'home',q:'',cat:'',loaded:false,store:'',ro:false};
-try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes'].includes(t))S.tab=t}catch(e){}
+try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes','rotina'].includes(t))S.tab=t}catch(e){}
 let DB=null,loadT=0,CUR=null;
 
 function norm(d){
@@ -131,9 +131,9 @@ const sortEx=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||(y.time||'')
 function render(){
   document.body.dataset.tab=S.tab;
   for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');
-  const[y,m]=ym(S.month);$('#mtitle').innerHTML=`${MES[m-1]} <small>${y}</small>`;
+  const[y,m]=ym(S.month);$('#mtitle').innerHTML=S.tab==='rotina'&&matchMedia('(max-width:999px)').matches?'Rotina':`${MES[m-1]} <small>${y}</small>`;
   const c=CUR=calc(S.month);
-  renderHome(c);renderGastos(c);renderGraf(c);renderRenda(c);renderContas(c);drawAll();
+  renderHome(c);renderGastos(c);renderGraf(c);renderRenda(c);renderContas(c);renderRotina();drawAll();
 }
 
 // O valor do anel ocupa no máximo ~64% da largura do círculo; valores compridos diminuem a fonte.
@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='65';
+const APPV='66';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -360,6 +360,119 @@ bindScrub('#cumBox','cum',drawCum);bindScrub('#dayBox','days',drawDays);bindScru
 $('#donut').addEventListener('click',e=>{const g=e.target.closest('[data-ci]');SEL.cat=g&&SEL.cat!==g.dataset.ci?g.dataset.ci:null;if(CUR)renderGraf(CUR)});
 for(const id of['#distBar','#distRows'])$(id).addEventListener('click',e=>{const g=e.target.closest('[data-di]');SEL.dist=g&&SEL.dist!==g.dataset.di?g.dataset.di:null;if(CUR)renderGraf(CUR)});
 
+
+// ===== Rotina do dia a dia (documento fin/rotina; nada de dinheiro aqui) =====
+// Os blocos do dia ficam no código; o documento guarda só o que foi feito: done[dia]=[blocos], clean[dia]=cômodo, cyc=cômodos da rodada atual, order=ordem do rodízio.
+const ROT_BLOCKS=[
+ {id:'acordar',t:'06:30',n:'Acordar com calma',s:'Sem pressa: levante, beba água e comece o dia devagar.'},
+ {id:'academia',t:'07:00',n:'Academia',s:'Treino da manhã.'},
+ {id:'banho',t:'08:00',n:'Banho',s:'Chegou da academia: banho antes de começar a trabalhar.'},
+ {id:'cafe',t:'08:30',n:'Café da manhã',s:'Comer sem pressa antes de abrir o computador.'},
+ {id:'trab1',t:'09:00',n:'Trabalho: manhã',s:'Home office, das 9h até o almoço.',wd:1},
+ {id:'almoco',t:'12:30',n:'Almoço',s:'Saia do quarto, sente à mesa, ligue algo na TV e descanse uns 15 minutos.',wd:1},
+ {id:'trab2',t:'13:30',n:'Voltar ao trabalho',s:'Tarde de trabalho até as 17h.',wd:1},
+ {id:'pausa',t:'15:00',n:'Pausa de 10 minutos',s:'Vá até a cozinha, coma algo e respire.',wd:1},
+ {id:'fim',t:'17:00',n:'Fim do trabalho',s:'Feche o computador: o expediente acabou.',wd:1},
+ {id:'limpeza',t:'17:15',n:'Limpeza do dia',clean:1},
+ {id:'noite',t:'18:00',n:'Noite livre',s:'O resto do dia é seu.',free:1}
+];
+const ROT_ROOMS=[
+ {id:'quarto1',n:'Quarto 1',s:'Pó nas mesas e estantes, cama e chão'},
+ {id:'quarto2',n:'Quarto 2',s:'Pó nas mesas e estantes, cama e chão'},
+ {id:'banheiro',n:'Banheiro',s:'Pia, vaso, box e chão'},
+ {id:'sala',n:'Sala',s:'Pó nas mesas e estantes, sofá e chão'},
+ {id:'cozinha',n:'Cozinha',s:'Pó nas estantes, pia, fogão, bancadas e chão'}
+];
+const ROOM=Object.fromEntries(ROT_ROOMS.map(r=>[r.id,r]));
+const ROT_GOOD=.75; // um dia conta como cumprido quando 75% dos blocos foram feitos (a rotina não precisa ser igual todo dia)
+const isDay=k=>/^\d{4}-\d{2}-\d{2}$/.test(k);
+const rotIso=d=>keyOf(d)+'-'+pad(d.getDate());
+const rotMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+function normRot(d){
+  d=d&&typeof d==='object'?d:{};const ids=ROT_ROOMS.map(r=>r.id),bids=ROT_BLOCKS.map(b=>b.id);
+  const order=[...new Set((Array.isArray(d.order)?d.order:[]).filter(x=>ids.includes(x)))];for(const i of ids)if(!order.includes(i))order.push(i);
+  const done={},clean={},O=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+  for(const k of Object.keys(O(d.done)).filter(isDay).sort().slice(-120)){const a=d.done[k];if(Array.isArray(a))done[k]=[...new Set(a.filter(x=>bids.includes(x)))]}
+  for(const k of Object.keys(O(d.clean)).filter(isDay).sort().slice(-120))if(ids.includes(d.clean[k]))clean[k]=d.clean[k];
+  const cyc=[...new Set((Array.isArray(d.cyc)?d.cyc:[]).filter(x=>ids.includes(x)))];
+  const pk=d.pick,pick=pk&&isDay(pk.d)&&ids.includes(pk.r)?{d:pk.d,r:pk.r}:null;
+  return{v:1,order,done,clean,cyc,pick};
+}
+const rotR=()=>S.docs.rotina||normRot({});
+const rotW=()=>S.docs.rotina||(S.docs.rotina=normRot({}));
+// Blocos que valem naquele dia (fim de semana não tem trabalho); "noite livre" não se marca
+function rotBlocks(ds){const[y,m,d]=ds.split('-').map(Number),wk=new Date(y,m-1,d).getDay();return ROT_BLOCKS.filter(b=>!(b.wd&&(wk===0||wk===6)))}
+const rotIsDone=(R,ds,b)=>b.clean?!!R.clean[ds]:(R.done[ds]||[]).includes(b.id);
+function rotStat(R,ds){const L=rotBlocks(ds).filter(b=>!b.free);return{n:L.length,k:L.filter(b=>rotIsDone(R,ds,b)).length}}
+// Cômodo do dia: o escolhido por você, senão o primeiro da ordem que ainda não foi feito nesta rodada (pular um dia não gasta cômodo)
+function rotRoom(R,ds){
+  if(R.clean[ds])return{id:R.clean[ds],done:true};
+  if(R.pick&&R.pick.d===ds)return{id:R.pick.r,done:false};
+  return{id:R.order.find(id=>!R.cyc.includes(id))||R.order[0],done:false};
+}
+function rotStreak(R){
+  let n=0,first=true;const d=new Date();d.setHours(12,0,0,0);
+  for(let i=0;i<400;i++){const ds=rotIso(d),st=rotStat(R,ds),wk=d.getDay()===0||d.getDay()===6;
+    if(st.n&&st.k/st.n>=ROT_GOOD)n++;else if(!first&&!(wk&&st.k===0))break; // hoje ainda aberto e fim de semana em branco não quebram a sequência
+    first=false;d.setDate(d.getDate()-1)}
+  return n;
+}
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const HOUSE=ico({c:'#30b0c7',d:'<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/>'});
+let ROEDIT=false;
+function renderRotina(){
+  const L=$('#roList');if(!L)return;
+  const R=rotR(),now=new Date(),td=rotIso(now),B=rotBlocks(td),mn=now.getHours()*60+now.getMinutes();
+  const room=rotRoom(R,td),st=rotStat(R,td),streak=rotStreak(R);
+  const cur=B.filter(b=>rotMin(b.t)<=mn).pop(),nxt=B.find(b=>rotMin(b.t)>mn);
+  const ds=now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});$('#roDate').textContent=ds.charAt(0).toUpperCase()+ds.slice(1);
+  const pct=st.n?Math.round(st.k/st.n*100):0;
+  const agora=cur?`${esc(cur.n)} <small>desde ${cur.t}</small>`:nxt?`${esc(nxt.n)} <small>às ${nxt.t}</small>`:'Dia livre';
+  $('#roTiles').innerHTML=`<div class="tile"><span>Hoje</span><b>${st.k} de ${st.n}</b><small>blocos feitos</small></div>
+  <div class="tile"><span>Sequência</span><b>${streak} ${streak===1?'dia':'dias'}</b><small>dia bom: ${Math.round(ROT_GOOD*100)}% dos blocos</small></div>
+  <div class="tile wk"><div class="wkh"><span>${cur?'Agora':'Começa'}</span><b>${agora}</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  L.innerHTML=B.map(b=>{
+    if(b.free)return`<div class="it rtn free${cur&&cur.id===b.id?' now':''}"><span class="rtm">${b.t}</span><span class="t"><b>${esc(b.n)}</b><small>${esc(b.s)}</small></span></div>`;
+    const dn=rotIsDone(R,td,b),isNow=cur&&cur.id===b.id,sub=b.clean?`Hoje: ${esc(ROOM[room.id].n)} · ${esc(ROOM[room.id].s)}`:esc(b.s);
+    return`<button type="button" class="it rtn${dn?' dn':''}${isNow?' now':''}" data-ro="${b.id}" aria-pressed="${dn}" aria-label="${esc(b.n)}, ${b.t}${dn?', feito':''}"><span class="rtm">${b.t}</span><span class="t"><b>${esc(b.n)}${isNow?'<span class="rnow">agora</span>':''}</b><small>${sub}</small></span><span class="rck">${CHK}</span></button>`}).join('');
+  // rodízio da limpeza
+  const full=R.cyc.length>=R.order.length,cy=full?[]:R.cyc,nextId=R.order.find(id=>!cy.includes(id)&&id!==room.id)||R.order[0];
+  const canPick=!room.done&&!ROEDIT;
+  $('#roRooms').innerHTML=R.order.map((id,i)=>{
+    const r=ROOM[id],isToday=id===room.id,fin=room.done&&isToday;
+    const tag=fin?'Feito hoje':isToday?'Hoje':cy.includes(id)?'Feito':(room.done&&id===nextId?'Amanhã':'Na fila');
+    const body=`${HOUSE}<span class="t"><b>${esc(r.n)}</b><small>${esc(r.s)}</small></span>`;
+    if(ROEDIT)return`<div class="it rm">${body}<span class="rmv"><button type="button" data-romv="${id}" data-rodir="-1" aria-label="Subir ${esc(r.n)}"${i===0?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button><button type="button" data-romv="${id}" data-rodir="1" aria-label="Descer ${esc(r.n)}"${i===R.order.length-1?' disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg></button></span></div>`;
+    const bd=`<span class="rbd${isToday||fin?' on':''}">${tag}</span>`;
+    return canPick&&!isToday?`<button type="button" class="it rm" data-ropick="${id}">${body}${bd}</button>`:`<div class="it rm${isToday?' today':''}">${body}${bd}</div>`}).join('');
+  const eb=$('#roEdit');eb.textContent=ROEDIT?'Pronto':'Mudar a ordem';
+  const left=R.order.filter(id=>!cy.includes(id)).length;
+  $('#roNote').textContent=ROEDIT?'Use as setas para mudar a ordem do rodízio.':`Um cômodo por dia, com pó nas mesas e estantes. Se você pular um dia, o rodízio continua do próximo que ainda não foi feito. Toque num cômodo para limpar ele hoje. Faltam ${left} ${left===1?'cômodo':'cômodos'} nesta rodada.`;
+  // últimos 7 dias
+  const W=[],d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-6);
+  for(let i=0;i<7;i++){const ds2=rotIso(d),s2=rotStat(R,ds2),good=s2.n&&s2.k/s2.n>=ROT_GOOD,today=ds2===td;
+    W.push(`<div class="${good?'g':s2.k?'p':''}${today?' h':''}" role="img" aria-label="${esc(d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'}))}: ${s2.k} de ${s2.n} blocos"><i>${good?CHK:s2.k?s2.k:''}</i><b style="font-weight:${today?700:500}">${'DSTQQSS'[d.getDay()]}</b></div>`);d.setDate(d.getDate()+1)}
+  $('#roWeek').innerHTML=W.join('');
+}
+function rotClick(ds){
+  if(!S.loaded){toast('Carregando seus dados…');return}
+  if('roedit' in ds){ROEDIT=!ROEDIT;renderRotina();return}
+  if(S.ro){toast('Somente leitura.');return}
+  const td=rotIso(new Date());let R;
+  if(ds.ro!==undefined){const b=ROT_BLOCKS.find(x=>x.id===ds.ro);if(!b||b.free)return;R=rotW();
+    if(b.clean){
+      if(R.clean[td]){const rm=R.clean[td];delete R.clean[td];R.cyc=R.cyc.filter(x=>x!==rm)}
+      else{const rm=rotRoom(R,td).id;if(R.cyc.length>=R.order.length)R.cyc=[];R.clean[td]=rm;if(!R.cyc.includes(rm))R.cyc.push(rm);R.pick=null;toast(ROOM[rm].n+' limpo. Amanhã segue o rodízio.')}
+    }else{const a=new Set(R.done[td]||[]);if(a.has(b.id))a.delete(b.id);else a.add(b.id);R.done[td]=[...a]}
+    for(const k of Object.keys(R.done).filter(isDay).sort().slice(0,-120))delete R.done[k];
+    for(const k of Object.keys(R.clean).filter(isDay).sort().slice(0,-120))delete R.clean[k];
+  }else if(ds.ropick!==undefined){if(!ROOM[ds.ropick])return;R=rotW();if(R.clean[td])return;R.pick={d:td,r:ds.ropick};toast('Hoje vai ser: '+ROOM[ds.ropick].n)}
+  else if(ds.romv!==undefined){R=rotW();const i=R.order.indexOf(ds.romv),j=i+(+ds.rodir<0?-1:1);if(i<0||j<0||j>=R.order.length)return;[R.order[i],R.order[j]]=[R.order[j],R.order[i]]}
+  save('rotina');render();
+}
+setInterval(()=>{if(!document.hidden)renderRotina()},60000);
+matchMedia('(max-width:999px)').addEventListener('change',()=>render());
+
 const SYNC={loading:'Carregando…',ok:'Sincronizado',saving:'Salvando…',local:'Salvo só neste aparelho',err:'Sem conexão',ro:'Somente leitura'};
 function setSync(st,t){const el=$('#sync');el.dataset.s=st;el.lastElementChild.textContent=t||SYNC[st];el.title=t||SYNC[st];renderAcct()}
 const TM={},DIRTY={},SAVING={};
@@ -385,7 +498,7 @@ async function flush(id){
 let offT=0;
 function onSnap(snap){
   const next={};
-  for(const d of snap.docs)if(isKey(d.id)||d.id==='rules'||d.id==='wish')next[d.id]=busy(d.id)&&S.docs[d.id]?S.docs[d.id]:(d.id==='rules'?normRules(d.data()):d.id==='wish'?normWish(d.data()):norm(d.data()));
+  for(const d of snap.docs)if(isKey(d.id)||d.id==='rules'||d.id==='wish'||d.id==='rotina')next[d.id]=busy(d.id)&&S.docs[d.id]?S.docs[d.id]:(d.id==='rules'?normRules(d.data()):d.id==='wish'?normWish(d.data()):d.id==='rotina'?normRot(d.data()):norm(d.data()));
   for(const id in S.docs)if(busy(id)&&!next[id])next[id]=S.docs[id];
   S.docs=next;
   clearTimeout(offT);
@@ -1012,6 +1125,7 @@ document.addEventListener('click',e=>{
   if('signin' in ds){signIn();return}
   if('signout' in ds){signOut();return}
   if(ds.imp==='skip'){qNext(true);return}
+  if(ds.ro!==undefined||ds.ropick!==undefined||ds.romv!==undefined||'roedit' in ds){rotClick(ds);return}
   if(ds.tab){setTab(ds.tab);return}
   if(ds.add==='card'){openSheet('bill');if(SH){SH.card=true;const E=$('#sheet').elements;if(E.card)E.card.checked=true;if(E.name&&!E.name.value)E.name.placeholder='Ex.: Cartão XP'}return}
   if(ds.add==='wish'){openWish();return}
@@ -1070,7 +1184,7 @@ render();
   let db=null;const cl=window.claude;
   if(cl&&typeof cl.use==='function'){try{db=await cl.use('db')}catch(e){db=null}}
   if(!db&&window.FIN_CONFIG&&window.FIN_CONFIG.firebase){startFirebase();return}
-  if(!db){S.store='local';try{const raw=JSON.parse(localStorage.getItem('fin:docs')||'{}');for(const k in raw)if(isKey(k))S.docs[k]=norm(raw[k]);if(raw.rules)S.docs.rules=normRules(raw.rules);if(raw.wish)S.docs.wish=normWish(raw.wish)}catch(e){}S.loaded=true;setSync('local');render();return}
+  if(!db){S.store='local';try{const raw=JSON.parse(localStorage.getItem('fin:docs')||'{}');for(const k in raw)if(isKey(k))S.docs[k]=norm(raw[k]);if(raw.rules)S.docs.rules=normRules(raw.rules);if(raw.wish)S.docs.wish=normWish(raw.wish);if(raw.rotina)S.docs.rotina=normRot(raw.rotina)}catch(e){}S.loaded=true;setSync('local');render();return}
   DB=db;S.store='db';setSync('loading');
   loadT=setTimeout(()=>{if(!S.loaded)setSync('err','Não consegui carregar ainda')},10000);
   db.collection('fin').onSnapshot(onSnap,e=>{clearTimeout(loadT);S.loaded=true;if(e&&e.code==='revoked'){S.ro=true;setSync('ro')}else setSync('err','Sem conexão: recarregue a página');render()});
