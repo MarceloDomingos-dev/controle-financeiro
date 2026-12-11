@@ -79,14 +79,14 @@ function calc(k){
   const sm=a=>a.reduce((s,x)=>s+x.amount,0);
   const prev=sm(inc),rec=sm(inc.filter(i=>i.received)),sal=sm(inc.filter(i=>i.type==='salario'));
   const fix=sm(bills.filter(b=>!b.outside&&!b.card)),card=sm(bills.filter(b=>!b.outside&&b.card)),fora=sm(bills.filter(b=>b.outside));
-  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,gasto=sm(ex.filter(x=>!x.fx)),disp=sobra-gasto;
+  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,owed=d.groups.reduce((t,g)=>t+owedG(g),0),gasto=sm(ex.filter(x=>!x.fx))+owed,disp=sobra-gasto; // parte de alguém que ainda não pagou conta como gasto meu até o Pix chegar (ou eu marcar como recebida)
   const dim=dimOf(k),tk=keyOf(new Date()),phase=k<tk?'past':k>tk?'future':'now';
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
   const free=Math.max(sobra,0),exp=free*day/dim,plannedWeek=free/dim*7;
   const perWeek=phase==='now'?Math.max(disp,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
   const perDay=phase==='now'?Math.max(disp,0)/left:phase==='future'?free/dim:gasto/dim;
-  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
+  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
     incRec:inc.filter(i=>i.received).length,billPaid:bills.filter(b=>b.track&&b.paid).length,billN:bills.filter(b=>b.track).length};
 }
 function status(c){
@@ -103,7 +103,7 @@ function status(c){
   return{k:'good',t:'Gastando pouco',s:`Gastou ${money(c.gasto)} até hoje e o ritmo permitia ${money(c.exp)}. Está sobrando ${money(-diff)}.`};
 }
 function weeksOf(k){const[y,m]=ym(k),dim=dimOf(k),out=[];let a=1;while(a<=dim){const dow=(new Date(y,m-1,a).getDay()+6)%7,b=Math.min(dim,a+6-dow);out.push({a,b});a=b+1}return out}
-function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(!e.fx&&e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}return a}
+function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(!e.fx&&e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}for(const g of c.d.groups){const o=owedG(g);if(o<=0)continue;const gd=grpDate(c.d,g),d=gd&&gd.slice(0,7)===c.k?+gd.slice(8):1;if(d>=1&&d<=c.dim)a[d]+=o}return a}
 function catTotals(c){const m={};for(const e of c.ex)if(!e.fx)m[e.cat]=(m[e.cat]||0)+e.amount;return CATS.filter(x=>m[x.id]>0).map(x=>({...x,v:m[x.id]})).sort((a,b)=>b.v-a.v)}
 const keys=()=>Object.keys(S.docs).filter(isKey).sort();
 const prevKey=k=>keys().filter(x=>x<k).pop();
@@ -213,7 +213,7 @@ function renderGraf(c){
   $('#distRows').innerHTML=(base>0?parts:[]).map(p=>`<div class="drow${dOn(p)}" data-di="${p.n}"><i style="background:${p.c}"></i><span>${p.n}</span><span class="p">${c.prev>0?pct(p.v/c.prev):''}</span><span class="v">${money(p.v)}</span></div>`).join('')
     +(c.disp<0?`<div class="drow"><i style="background:#ff3b30"></i><span>Faltou</span><span class="p"></span><span class="v" style="color:var(--r)">${money(-c.disp)}</span></div>`:'')
     +(base>0?'':'<p class="empty">Adicione sua renda para ver a divisão.</p>');
-  const cats=catTotals(c),tot=c.gasto,R=78,CC=2*Math.PI*R;let off=0,segs='';const gap=cats.length>1?2.2:0;
+  const cats=catTotals(c),tot=c.gasto-c.owed,R=78,CC=2*Math.PI*R;let off=0,segs='';const gap=cats.length>1?2.2:0;
   const sc=cats.find(x=>x.id===SEL.cat)||null;if(!sc)SEL.cat=null;
   for(const x of cats){const L=x.v/tot*CC;segs+=`<circle class="seg${sc===x?' on':''}" data-ci="${x.id}" cx="100" cy="100" r="${R}" fill="none" stroke="${x.c}" stroke-width="${sc===x?32:26}" stroke-dasharray="${Math.max(L-gap,.6).toFixed(2)} ${CC.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 100 100)"/>`;off+=L}
   $('#donut').classList.toggle('has',!!sc);
@@ -242,7 +242,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='64';
+const APPV='65';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -590,7 +590,7 @@ function bankCheck(c){
   if(!BANK||!(BANK.accounts||[]).length||c.phase!=='now'||!S.docs[c.k])return null;
   const bal=bankBal(),pInc=c.inc.filter(i=>!i.received).reduce((s,i)=>s+i.amount,0);
   const pBill=c.bills.filter(b=>!b.outside).reduce((s,b)=>s+b.amount*(b.track?1-b.paidN/b.parts:1),0);
-  const pShare=c.d.groups.reduce((s,g)=>s+g.shares.filter(x=>!x.bk).reduce((a,x)=>a+x.v,0),0);
+  const pShare=c.d.groups.reduce((s,g)=>s+g.shares.filter(x=>!x.bk&&x.got).reduce((a,x)=>a+x.v,0),0); // parte ainda não paga já está descontada do Disponível
   const man=c.ex.filter(e=>!linked(e)).reduce((s,e)=>s+paidOf(e),0)+c.bills.filter(b=>!b.outside&&b.track&&b.man>0).reduce((s,b)=>s+b.amount*b.man/b.parts,0);
   const byBank=bal+pInc+pShare-pBill-c.inv-man,diff=byBank-c.disp;
   return{bal,pInc:pInc+pShare,pBill,inv:c.inv,man,byBank,diff,ok:Math.abs(diff)<0.5};
