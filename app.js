@@ -516,6 +516,15 @@ function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.d
     if(!m)continue;m.e.bk=t.h;if(t.time)m.e.time=t.time;used.add(t.h);ch.add(m.k);
     const tk=t.date.slice(0,7),td=ensure(tk),fp=fpOf(t);if(!td.seen.includes(t.h))td.seen.push(t.h);if(!td.seen.includes(fp))td.seen.push(fp);ch.add(tk);done.add(t.h)} // já resolvido: sai da fila
   for(const k of ch)save(k);if(done.size)PEND=PEND.filter(x=>!done.has(x.h));return ch.size}
+// Pagamento de conta fixa feito pelo banco: aparece em Gastos só como registro (fx), sem contar de novo (o valor já saiu pela conta fixa).
+function addFx(d,t,name){if(d.expenses.some(x=>x.bk===t.h))return false;
+  d.expenses.push({id:'f'+t.h,date:t.date,desc:String(name||'Conta fixa').slice(0,80),cat:'outros',amount:Math.abs(t.v),t:Date.now(),fx:1,bk:t.h,...(t.time?{time:t.time}:{})});return true}
+// Pagamentos de conta fixa que o app já reconheceu antes dessa regra existir: ganham a linha de registro em Gastos (uma vez só).
+function backfillFx(){if(!BANK||S.ro||!S.loaded)return 0;const ch=new Set(),have=new Set();
+  for(const k in S.docs){const d=S.docs[k];if(d&&isKey(k))for(const e of d.expenses)if(e.bk)have.add(e.bk)}
+  for(const t of BANK.txs||[]){if(t.v>=0||have.has(t.h))continue;const k=t.date.slice(0,7),d=S.docs[k];if(!d||!isKey(k)||!(d.seen.includes(t.h)||d.seen.includes(fpOf(t))))continue;
+    const r=ruleFor(t);if(!r||r.kind!=='bill')continue;const b=d.bills.find(x=>normS(x.name)===normS(r.bill));if(addFx(d,t,b?b.name:r.bill)){have.add(t.h);ch.add(k)}}
+  for(const k of ch)save(k);return ch.size}
 function applyTx(t,a){
   const k=t.date.slice(0,7),d=ensure(k),amt=Math.abs(t.v),day=+t.date.slice(8),fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);
   if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){e.bk=t.h;if(t.time)e.time=t.time;if(a.k!==k)save(a.k)}}
@@ -526,8 +535,7 @@ function applyTx(t,a){
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
     if(b){if(b.man>0)b.man--;else{b.paidN=Math.min(b.parts,b.paidN+1);b.paid=b.paidN>=b.parts}}
     else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0});
-    if(!d.expenses.some(x=>x.bk===t.h)) // só registro em Gastos (fx): o valor já saiu pela conta fixa e não conta de novo
-      d.expenses.push({id:'f'+t.h,date:t.date,desc:String(b?b.name:a.bill).slice(0,80),cat:'outros',amount:amt,t:Date.now(),fx:1,bk:t.h,...(t.time?{time:t.time}:{})})}
+    addFx(d,t,b?b.name:a.bill)}
   else if(a.kind==='share'){const g=S.docs[a.k]?.groups.find(x=>x.id===a.gid),p=g&&g.shares.find(x=>x.id===a.sid);if(p){p.got=true;p.bk=t.h;if(a.k!==k)save(a.k)}}
   else if(a.kind==='income'){const nm=x=>normS(x.name)===normS(a.income),i=d.incomes.find(x=>nm(x)&&!x.received)||d.incomes.find(x=>nm(x)&&x.received&&!linked(x));
     if(i){i.received=true;i.amount=amt;i.bk=t.h}else d.incomes.push({id:uid(),name:(a.income||t.name).slice(0,60),type:TYPES[a.type]?a.type:'outro',amount:amt,day,bd:false,received:true,bk:t.h})}
@@ -651,7 +659,7 @@ function relinkShares(){
     if(c.length!==1)continue;o.p.bk=c[0].h;used.add(c[0].h);ch.add(o.k)}
   for(const k of ch)save(k);return ch.size}
 function reconcileMan(){
-  if(relinkShares())render();
+  if(relinkShares()|backfillFx())render();
   const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK)return;let ch=false;
   for(const b of d.bills){if(!(b.man>0))continue;const m=Math.max(0,Math.min(b.man,b.paidN-bankPaidCount(tk,b)));if(m!==b.man){b.man=m;ch=true}}
   if(ch){save(tk);render()}
