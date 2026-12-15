@@ -30,6 +30,7 @@ App pessoal de finanças do Marcelo (PWA, branco e verde, estilo Apple), usado p
 ## 3. Funções principais
 
 - Gastos do dia a dia, rendas, contas fixas (inclusive pagas em partes), "pago por fora", lista "Quero comprar".
+- **Conta semanal (v67):** na conta fixa, "Repete toda semana em" + dia da semana + valor de cada vez (campo `wk:{dow,price}`). Vezes e total do mês saem da contagem do dia no mês (ex.: corte de cabelo toda quinta, R$ 40 × quintas). Recalcula sozinho na virada do mês.
 - Sobra do mês, quanto dá para gastar por semana e por dia, anel com o "ritmo ideal" (a etiqueta fica **sempre por fora do anel**).
 - Gráficos interativos: para onde vai a renda, categorias, acumulado × ritmo ideal, por dia, semanas, entradas × saídas por mês.
 - **Virada do mês automática:** copia as rendas e contas fixas (sem fatura de cartão nem extras) e cria o "Saldo que veio de …", calculado pelo Open Finance.
