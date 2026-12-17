@@ -39,7 +39,7 @@ const PLUS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12"
 const LIST={expense:'expenses',income:'incomes',bill:'bills'};
 
 const S={docs:{},month:keyOf(new Date()),tab:'home',q:'',cat:'',loaded:false,store:'',ro:false};
-try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes','rotina'].includes(t))S.tab=t}catch(e){}
+try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes'].includes(t))S.tab=t}catch(e){}
 let DB=null,loadT=0,CUR=null;
 
 function norm(d,k){
@@ -246,7 +246,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='69';
+const APPV='70';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
