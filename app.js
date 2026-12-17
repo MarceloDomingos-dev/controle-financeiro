@@ -108,11 +108,13 @@ function status(c){
   return{k:'good',t:'Gastando pouco',s:`Gastou ${money(c.gasto)} até hoje e o ritmo permitia ${money(c.exp)}. Está sobrando ${money(-diff)}.`};
 }
 // Orçamento de cada semana. Mês atual: semanas passadas mantêm o planejado (dias × sobra/dias do mês); da semana atual em diante divide o que sobrava no começo dela pelos dias que faltam, então estourar uma semana encolhe as próximas.
-function weekBudget(c,da){const free=Math.max(c.lim,0),plan=w=>free/c.dim*(w.b-w.a+1);
+// A reserva pesa só no dia (e na semana) em que será gasta: ali o orçamento ganha o valor reservado.
+function resOn(c,d){return c.d.reserves.reduce((t,r)=>t+(r.date&&r.date.slice(0,7)===c.k&&+r.date.slice(8)===d?r.amount:0),0)}
+function weekBudget(c,da){const free=Math.max(c.lim,0),rIn=w=>{let t=0;for(let d=w.a;d<=w.b;d++)t+=resOn(c,d);return t},plan=w=>free/c.dim*(w.b-w.a+1)+rIn(w);
   if(c.phase!=='now')return plan;
   const W=weeksOf(c.k),cw=W.find(w=>c.day>=w.a&&c.day<=w.b);let before=0;for(let d=1;d<cw.a;d++)before+=da[d];
   const rate=Math.max(free-before,0)/(c.dim-cw.a+1);
-  return w=>w.a<cw.a?plan(w):rate*(w.b-w.a+1)}
+  return w=>w.a<cw.a?plan(w):rate*(w.b-w.a+1)+rIn(w)}
 function weeksOf(k){const[y,m]=ym(k),dim=dimOf(k),out=[];let a=1;while(a<=dim){const dow=(new Date(y,m-1,a).getDay()+6)%7,b=Math.min(dim,a+6-dow);out.push({a,b});a=b+1}return out}
 function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(!e.fx&&e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}for(const g of c.d.groups){const o=owedG(g);if(o<=0)continue;const gd=grpDate(c.d,g),d=gd&&gd.slice(0,7)===c.k?+gd.slice(8):1;if(d>=1&&d<=c.dim)a[d]+=o}return a}
 function catTotals(c){const m={};for(const e of c.ex)if(!e.fx)m[e.cat]=(m[e.cat]||0)+e.amount;return CATS.filter(x=>m[x.id]>0).map(x=>({...x,v:m[x.id]})).sort((a,b)=>b.v-a.v)}
@@ -254,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='77';
+const APPV='78';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -281,7 +283,7 @@ function cumOf(c,da){const a=[0];let r=0;for(let d=1;d<=c.dim;d++){r+=da[d];a.pu
 // Quanto dava para gastar em cada dia: o que restava no começo do dia dividido pelos dias que faltavam (dias que ainda vão chegar: o "por dia" de hoje).
 function allowOf(c,da,cum){const free=Math.max(c.lim,0),a=new Array(c.dim+1).fill(0);
   for(let d=1;d<=c.dim;d++){const fut=c.phase==='future'||(c.phase==='now'&&d>c.day);
-    a[d]=fut?(c.phase==='future'?free/c.dim:c.perDay):Math.max(free-cum[d-1],0)/(c.dim-d+1)}return a}
+    a[d]=(fut?(c.phase==='future'?free/c.dim:c.perDay):Math.max(free-cum[d-1],0)/(c.dim-d+1))+resOn(c,d)}return a}
 const roHead=(t,extra='')=>`<div class="rh"><small>${t}</small>${extra}</div>`;
 const roV=(l,v)=>`<span>${l}<b>${money(v)}</b></span>`;
 function drawCum(){
