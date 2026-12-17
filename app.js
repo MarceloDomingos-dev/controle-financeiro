@@ -106,6 +106,12 @@ function status(c){
   if(r>=.7)return{k:'good',t:'No ritmo',s:`Você gastou ${money(c.gasto)} de ${money(c.exp)} esperados até hoje.`};
   return{k:'good',t:'Gastando pouco',s:`Gastou ${money(c.gasto)} até hoje e o ritmo permitia ${money(c.exp)}. Está sobrando ${money(-diff)}.`};
 }
+// Orçamento de cada semana. Mês atual: semanas passadas mantêm o planejado (dias × sobra/dias do mês); da semana atual em diante divide o que sobrava no começo dela pelos dias que faltam, então estourar uma semana encolhe as próximas.
+function weekBudget(c,da){const free=Math.max(c.sobra,0),plan=w=>free/c.dim*(w.b-w.a+1);
+  if(c.phase!=='now')return plan;
+  const W=weeksOf(c.k),cw=W.find(w=>c.day>=w.a&&c.day<=w.b);let before=0;for(let d=1;d<cw.a;d++)before+=da[d];
+  const rate=Math.max(free-before,0)/(c.dim-cw.a+1);
+  return w=>w.a<cw.a?plan(w):rate*(w.b-w.a+1)}
 function weeksOf(k){const[y,m]=ym(k),dim=dimOf(k),out=[];let a=1;while(a<=dim){const dow=(new Date(y,m-1,a).getDay()+6)%7,b=Math.min(dim,a+6-dow);out.push({a,b});a=b+1}return out}
 function daily(c){const a=new Array(c.dim+1).fill(0);for(const e of c.ex)if(!e.fx&&e.date.slice(0,7)===c.k){const d=+e.date.slice(8);if(d>=1&&d<=c.dim)a[d]+=e.amount}for(const g of c.d.groups){const o=owedG(g);if(o<=0)continue;const gd=grpDate(c.d,g),d=gd&&gd.slice(0,7)===c.k?+gd.slice(8):1;if(d>=1&&d<=c.dim)a[d]+=o}return a}
 function catTotals(c){const m={};for(const e of c.ex)if(!e.fx)m[e.cat]=(m[e.cat]||0)+e.amount;return CATS.filter(x=>m[x.id]>0).map(x=>({...x,v:m[x.id]})).sort((a,b)=>b.v-a.v)}
@@ -172,7 +178,7 @@ function renderHome(c){
   $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
-    wt={l:`Esta semana · ${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}`,g,o:Math.max(c.sobra,0)/c.dim*(w.b-w.a+1)}}
+    wt={l:`Esta semana · ${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}`,g,o:weekBudget(c,da)(w)}}
   else wt={l:c.phase==='past'?'Gasto no mês':'Gasto até agora',g:c.gasto,o:Math.max(c.sobra,0)};
   const r=wt.o>0?wt.g/wt.o:(wt.g>0?2:0);
   $('#tiles').innerHTML=`<div class="tile"><span>${c.phase==='past'?'Média por semana':'Por semana'}</span><b>${money(c.perWeek)}</b><small>${c.phase==='now'?(c.disp>0?`faltam ${c.left} dias`:'limite atingido'):c.phase==='future'?'planejado':`planejado: ${short(c.plannedWeek)}`}</small></div>
@@ -225,8 +231,8 @@ function renderGraf(c){
   $('#catRows').innerHTML=cats.length?cats.map(x=>`<button class="crow" data-catf="${x.id}">${ico(x)}<span class="cn">${x.n} <span class="mute">${pct(x.v/tot)}</span></span><span class="cv">${money(x.v)}</span><span class="cp"><i style="width:${(x.v/cats[0].v*100).toFixed(1)}%;background:${x.c}"></i></span></button>`).join(''):'<p class="mute" style="margin:0;font-size:15px">Os gastos que você anotar aparecem aqui divididos por categoria.</p>';
   const top=c.ex.filter(e=>!e.fx).slice().sort((a,b)=>b.amount-a.amount).slice(0,5);
   $('#topList').innerHTML=top.length?top.map(e=>exItem(e,true)).join(''):'<p class="empty">Nada por aqui ainda.</p>';
-  const da=daily(c),fr=Math.max(c.sobra,0);
-  $('#weeks').innerHTML=weeksOf(S.month).map(w=>{let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];const o=fr/c.dim*(w.b-w.a+1),r=o>0?g/o:(g>0?2:0);
+  const da=daily(c),wb=weekBudget(c,da);
+  $('#weeks').innerHTML=weeksOf(S.month).map(w=>{let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];const o=wb(w),r=o>0?g/o:(g>0?2:0);
     const cur=c.phase==='now'&&c.day>=w.a&&c.day<=w.b,fut=c.phase==='future'||(c.phase==='now'&&w.a>c.day);
     return`<div class="wrow${cur?' cur':''}${fut?' fut':''}"><span class="wl">${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}${cur?'<span class="nowb">agora</span>':''}</span><span class="wv">${money(g)} / ${money(o)}</span><div class="bar"><i class="${r>1?'bad':r>.9?'warn':''}" style="width:${(Math.min(r,1)*100).toFixed(1)}%"></i></div></div>`}).join('');
   const ks=keys();let cum=0,rows='',T={p:0,f:0,c:0,i:0,g:0,d:0};
@@ -246,7 +252,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='72';
+const APPV='73';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
