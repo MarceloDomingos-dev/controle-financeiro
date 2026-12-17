@@ -246,7 +246,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='71';
+const APPV='72';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -957,6 +957,8 @@ async function handleFile(file){
   let step='abrir o arquivo';
   try{const txt=await readText(file);step='entender as colunas';const all=parseCSV(txt);
     if(!all.length){err.textContent='Não reconheci esse arquivo: '+(all.why||'formato diferente do esperado')+'. Exporte o extrato do Inter em CSV.';return}
+    if(Number.isFinite(all.bal)){CSVBAL={v:all.bal,at:Date.now()};try{localStorage.setItem('fin:csvBal',JSON.stringify(CSVBAL))}catch(e){}} // o saldo do extrato vale mesmo quando não há nada novo para importar
+    step='ligar gastos anotados à mão';try{linkManual(all)}catch(e){} // gasto anotado à mão com o mesmo valor e data próxima passa a ter par no extrato
     step='montar a lista';IMP=buildImport(all,'csv');renderImport();
   }catch(e){IMP=null;const f2=$('#ferr');if(f2)f2.textContent='Não consegui ler esse arquivo (falhou ao '+step+'). Tente de novo; se repetir, me mande esta mensagem.'}
 }
@@ -983,7 +985,6 @@ async function importFromBank(){
 function impGo(){
   const sel=IMP.fresh.filter(t=>IMP.months[t.date.slice(0,7)].on),touched=new Set();IMP.queue=[];
   for(const t of refundLast(sel)){const r=autoRule(t);if(r){touched.add(applyTx(t,r));IMP.auto++}else IMP.queue.push(t)}
-  if(IMP.source==='csv'&&Number.isFinite(IMP.bal)){CSVBAL={v:IMP.bal,at:Date.now()};try{localStorage.setItem('fin:csvBal',JSON.stringify(CSVBAL))}catch(e){}}
   touched.forEach(k=>save(k));IMP.stage='q';IMP.i=0;IMP.sel=null;IMP.desc=null;IMP.rem=null;render();renderImport();
 }
 function qKeep(){const E=$('#sheet').elements;if(E.desc)IMP.desc=E.desc.value;if(E.remember)IMP.rem=E.remember.checked;const ty=E.qtype?.value;if(ty&&IMP.sel)IMP.sel.type=ty}
