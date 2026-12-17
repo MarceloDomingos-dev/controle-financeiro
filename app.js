@@ -88,16 +88,16 @@ function calc(k){
   const dim=dimOf(k),tk=keyOf(new Date()),phase=k<tk?'past':k>tk?'future':'now';
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
-  const free=Math.max(sobra,0),exp=free*day/dim,plannedWeek=free/dim*7;
+  const lim=sobra-res,free=Math.max(lim,0),exp=free*day/dim,plannedWeek=free/dim*7;
   const perWeek=phase==='now'?Math.max(disp,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
   const perDay=phase==='now'?Math.max(disp,0)/left:phase==='future'?free/dim:gasto/dim;
-  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
+  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,lim,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
     incRec:inc.filter(i=>i.received).length,billPaid:bills.filter(b=>b.track&&b.paid).length,billN:bills.filter(b=>b.track).length};
 }
 function status(c){
   const ofInc=c.prev>0?` · ${pct(c.gasto/c.prev)} da sua renda`:'';
   if(c.prev<=0)return{k:'good',t:'Falta a renda',s:'Adicione sua renda e suas contas fixas para eu calcular quanto você pode gastar.'};
-  if(c.phase==='future')return{k:'good',t:'Mês planejado',s:`Você vai ter ${money(c.sobra)} livres: uns ${money(c.plannedWeek)} por semana.`};
+  if(c.phase==='future')return{k:'good',t:'Mês planejado',s:`Você vai ter ${money(c.lim)} livres: uns ${money(c.plannedWeek)} por semana.`};
   if(c.sobra<=0)return{k:'bad',t:'Sem sobra no mês',s:'As contas fixas e o investimento já usam toda a renda prevista.'};
   if(c.disp<0)return{k:'bad',t:c.phase==='past'?'Mês fechou no vermelho':'Passou do limite',s:`Os gastos passaram ${money(-c.disp)} do que sobrava no mês.`};
   if(c.phase==='past')return{k:'good',t:'Mês fechado',s:`Você gastou ${money(c.gasto)} no dia a dia${ofInc}.`};
@@ -108,7 +108,7 @@ function status(c){
   return{k:'good',t:'Gastando pouco',s:`Gastou ${money(c.gasto)} até hoje e o ritmo permitia ${money(c.exp)}. Está sobrando ${money(-diff)}.`};
 }
 // Orçamento de cada semana. Mês atual: semanas passadas mantêm o planejado (dias × sobra/dias do mês); da semana atual em diante divide o que sobrava no começo dela pelos dias que faltam, então estourar uma semana encolhe as próximas.
-function weekBudget(c,da){const free=Math.max(c.sobra,0),plan=w=>free/c.dim*(w.b-w.a+1);
+function weekBudget(c,da){const free=Math.max(c.lim,0),plan=w=>free/c.dim*(w.b-w.a+1);
   if(c.phase!=='now')return plan;
   const W=weeksOf(c.k),cw=W.find(w=>c.day>=w.a&&c.day<=w.b);let before=0;for(let d=1;d<cw.a;d++)before+=da[d];
   const rate=Math.max(free-before,0)/(c.dim-cw.a+1);
@@ -170,17 +170,17 @@ function renderHome(c){
   renderBankCard(c);renderRes(c);renderWish(c);
   const pd=$('#pend');pd.hidden=!PEND.length;if(PEND.length)pd.textContent=`${PEND.length} ${PEND.length===1?'lançamento novo do banco espera':'lançamentos novos do banco esperam'} você classificar`;
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
-  const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
+  const f=c.lim>0?Math.min(Math.max(c.gasto/c.lim,0),1):(c.prev>0?1:0),prg=$('#prg');
   prg.setAttribute('stroke-dasharray',`${(f*C).toFixed(1)} ${C.toFixed(1)}`);prg.style.opacity=f>.003?1:0;
-  const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
+  const mk=$('#mk'),showMk=c.phase==='now'&&c.lim>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
   if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
   const v=money(c.phase==='past'?Math.abs(c.disp):c.disp),hv=$('#hV');hv.textContent=v;fitRing();
-  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
+  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.lim)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
     wt={l:`Esta semana · ${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}`,g,o:weekBudget(c,da)(w)}}
-  else wt={l:c.phase==='past'?'Gasto no mês':'Gasto até agora',g:c.gasto,o:Math.max(c.sobra,0)};
+  else wt={l:c.phase==='past'?'Gasto no mês':'Gasto até agora',g:c.gasto,o:Math.max(c.lim,0)};
   const r=wt.o>0?wt.g/wt.o:(wt.g>0?2:0);
   $('#tiles').innerHTML=`<div class="tile"><span>${c.phase==='past'?'Média por semana':'Por semana'}</span><b>${money(c.perWeek)}</b><small>${c.phase==='now'?(c.disp>0?`faltam ${c.left} dias`:'limite atingido'):c.phase==='future'?'planejado':`planejado: ${short(c.plannedWeek)}`}</small></div>
   <div class="tile"><span>${c.phase==='past'?'Média por dia':'Por dia'}</span><b>${money(c.perDay)}</b><small>${c.phase==='now'?`até o dia ${c.dim}`:c.phase==='future'?'planejado':`em ${c.dim} dias`}</small></div>
@@ -254,7 +254,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='76';
+const APPV='77';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -279,7 +279,7 @@ function selOf(id){if(SEL.k!==S.month){SEL.k=S.month;SEL.cum=SEL.days=SEL.mons=n
 const dStr=(c,d)=>c.k+'-'+pad(d);
 function cumOf(c,da){const a=[0];let r=0;for(let d=1;d<=c.dim;d++){r+=da[d];a.push(r)}return a}
 // Quanto dava para gastar em cada dia: o que restava no começo do dia dividido pelos dias que faltavam (dias que ainda vão chegar: o "por dia" de hoje).
-function allowOf(c,da,cum){const free=Math.max(c.sobra,0),a=new Array(c.dim+1).fill(0);
+function allowOf(c,da,cum){const free=Math.max(c.lim,0),a=new Array(c.dim+1).fill(0);
   for(let d=1;d<=c.dim;d++){const fut=c.phase==='future'||(c.phase==='now'&&d>c.day);
     a[d]=fut?(c.phase==='future'?free/c.dim:c.perDay):Math.max(free-cum[d-1],0)/(c.dim-d+1)}return a}
 const roHead=(t,extra='')=>`<div class="rh"><small>${t}</small>${extra}</div>`;
@@ -287,26 +287,26 @@ const roV=(l,v)=>`<span>${l}<b>${money(v)}</b></span>`;
 function drawCum(){
   const s=$('#cum'),box=$('#cumBox'),W=s.clientWidth,H=s.clientHeight,c=CUR;if(!W||!H||!c)return;
   const da=daily(c),upto=c.day,pl=54,pt=12,pb=26,cum=cumOf(c,da);
-  const top=Math.max(c.sobra,cum[upto]||0,1),step=nice(top/3),ymax=Math.ceil(top*1.05/step)*step;
+  const top=Math.max(c.lim,cum[upto]||0,1),step=nice(top/3),ymax=Math.ceil(top*1.05/step)*step;
   const x=i=>pl+(W-pl-10)*i/c.dim,y=v=>pt+(H-pt-pb)*(1-v/ymax);
   let h=axisY(W,H,pl,pt,pb,ymax,step);
   for(const t of xTicks(c.dim,W))h+=`<text class="ax" x="${x(t-.5).toFixed(1)}" y="${H-6}" text-anchor="middle">${t}</text>`;
-  if(c.sobra>0)h+=`<line class="idl" x1="${x(0)}" y1="${y(0)}" x2="${x(c.dim)}" y2="${y(c.sobra)}"/>`;
+  if(c.lim>0)h+=`<line class="idl" x1="${x(0)}" y1="${y(0)}" x2="${x(c.dim)}" y2="${y(c.lim)}"/>`;
   if(upto>0){const pts=[];for(let d=0;d<=upto;d++)pts.push(`${x(d).toFixed(1)},${y(cum[d]).toFixed(1)}`);
-    const hot=c.sobra>0&&cum[upto]>c.sobra*upto/c.dim*1.05?' style="stroke:#ff9f0a"':'';
+    const hot=c.lim>0&&cum[upto]>c.lim*upto/c.dim*1.05?' style="stroke:#ff9f0a"':'';
     h+=`<polygon class="ar" points="${x(0)},${y(0)} ${pts.join(' ')} ${x(upto).toFixed(1)},${y(0)}"/><polyline class="ln"${hot} points="${pts.join(' ')}"/>`;
     if(c.phase==='now')h+=`<line class="tm" x1="${x(upto)}" x2="${x(upto)}" y1="${pt}" y2="${H-pb}"/>`;
     h+=`<circle class="dt"${hot} r="4.5" cx="${x(upto).toFixed(1)}" cy="${y(cum[upto]).toFixed(1)}"/>`}
-  const sel=selOf('cum'),d=sel||Math.max(upto,c.phase==='future'?c.dim:1),ideal=Math.max(c.sobra,0)*d/c.dim,fut=c.phase==='future'||(c.phase==='now'&&d>upto);
+  const sel=selOf('cum'),d=sel||Math.max(upto,c.phase==='future'?c.dim:1),ideal=Math.max(c.lim,0)*d/c.dim,fut=c.phase==='future'||(c.phase==='now'&&d>upto);
   if(sel){h+=`<line class="sl" x1="${x(d).toFixed(1)}" x2="${x(d).toFixed(1)}" y1="${pt}" y2="${H-pb}"/>`;
-    if(c.sobra>0)h+=`<circle class="sd" r="4" cx="${x(d).toFixed(1)}" cy="${y(ideal).toFixed(1)}"/>`;
-    if(!fut)h+=`<circle class="dt" r="5.5"${cum[d]>ideal*1.05&&c.sobra>0?' style="stroke:#ff9f0a"':''} cx="${x(d).toFixed(1)}" cy="${y(cum[d]).toFixed(1)}"/>`}
+    if(c.lim>0)h+=`<circle class="sd" r="4" cx="${x(d).toFixed(1)}" cy="${y(ideal).toFixed(1)}"/>`;
+    if(!fut)h+=`<circle class="dt" r="5.5"${cum[d]>ideal*1.05&&c.lim>0?' style="stroke:#ff9f0a"':''} cx="${x(d).toFixed(1)}" cy="${y(cum[d]).toFixed(1)}"/>`}
   s.innerHTML=h;
   box._at=cx=>{const r=s.getBoundingClientRect();return Math.min(c.dim,Math.max(1,Math.round((cx-r.left-pl)/(W-pl-10)*c.dim)))};
   let ro=roHead(dayName(dStr(c,d)));
   if(fut)ro+=`<div class="rv">${roV('Planejado até aqui',ideal)}</div><div class="rs">Esse dia ainda não chegou</div>`;
-  else{const g=cum[d],df=g-ideal;ro+=`<div class="rv">${roV('Gastou até aqui',g)}${c.sobra>0?roV('Ritmo ideal',ideal):''}</div>`;
-    if(c.sobra>0)ro+=Math.abs(df)<.5?'<div class="rs ok">No ritmo</div>':df>0?`<div class="rs hi">${money(df)} acima do ritmo</div>`:`<div class="rs ok">${money(-df)} abaixo do ritmo</div>`}
+  else{const g=cum[d],df=g-ideal;ro+=`<div class="rv">${roV('Gastou até aqui',g)}${c.lim>0?roV('Ritmo ideal',ideal):''}</div>`;
+    if(c.lim>0)ro+=Math.abs(df)<.5?'<div class="rs ok">No ritmo</div>':df>0?`<div class="rs hi">${money(df)} acima do ritmo</div>`:`<div class="rs ok">${money(-df)} abaixo do ritmo</div>`}
   if(!sel)ro+='<div class="rn">Toque ou arraste no gráfico para ver cada dia</div>';
   $('#cumRo').innerHTML=ro;
 }
@@ -319,7 +319,7 @@ function drawDays(){
     if(da[d]>0){const yy=y(da[d]);h+=`<rect class="${da[d]>al[d]+.004?'bo':'bw'}${on}" x="${x0.toFixed(1)}" y="${yy.toFixed(1)}" width="${w.toFixed(1)}" height="${(H-pb-yy).toFixed(1)}" rx="${Math.min(3,w/2).toFixed(1)}"/>`}
     else if(!fut)h+=`<rect class="bf" x="${x0.toFixed(1)}" y="${(H-pb-3).toFixed(1)}" width="${w.toFixed(1)}" height="3" rx="1.5"/>`}
   for(const t of xTicks(c.dim,W))h+=`<text class="ax" x="${(pl+bw*(t-.5)).toFixed(1)}" y="${H-6}" text-anchor="middle">${t}</text>`;
-  if(c.sobra>0){const pts=[];for(let d=1;d<=c.dim;d++){const yy=y(al[d]).toFixed(1);pts.push(`${(pl+bw*(d-1)).toFixed(1)},${yy}`,`${(pl+bw*d).toFixed(1)},${yy}`)}h+=`<polyline class="idl" points="${pts.join(' ')}"/>`}
+  if(c.lim>0){const pts=[];for(let d=1;d<=c.dim;d++){const yy=y(al[d]).toFixed(1);pts.push(`${(pl+bw*(d-1)).toFixed(1)},${yy}`,`${(pl+bw*d).toFixed(1)},${yy}`)}h+=`<polyline class="idl" points="${pts.join(' ')}"/>`}
   if(c.phase==='now'){const xx=pl+bw*(c.day-.5);h+=`<line class="tm" x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${pt}" y2="${H-pb}"/>`}
   if(sel){const xx=pl+bw*(sel-.5);h=`<rect class="hl" x="${(pl+bw*(sel-1)).toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${(H-pt-pb).toFixed(1)}" rx="4"/>`+h+`<line class="sl" x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${pt}" y2="${pt+6}"/>`}
   s.classList.toggle('hs-on',!!sel);s.innerHTML=h;
@@ -330,7 +330,7 @@ function drawDays(){
     else{ro+=`<div class="rv">${roV('Gastou',g)}${roV('Podia gastar',a)}</div>`+(g>a+.004?`<div class="rs hi">${money(g-a)} acima do limite do dia</div>`:g>0?`<div class="rs ok">Sobrou ${money(a-g)} do limite do dia</div>`:'<div class="rs ok">Nenhum gasto neste dia</div>');
       const its=sortEx(c.ex.filter(e=>e.date===dStr(c,sel)));if(its.length)ro+=`<div class="rn">${its.slice(0,4).map(e=>`<span data-ut>${esc(e.desc||catOf(e.cat).n)}</span>`).join(', ')}${its.length>4?` +${its.length-4}`:''}</div>`}}
   else if(c.phase==='now')ro=roHead('Hoje')+`<div class="rv">${roV('Gastou',da[c.day])}${roV('Podia gastar',al[c.day])}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
-  else if(c.phase==='past')ro=roHead('Média por dia')+`<div class="rv">${roV('Gastou',c.gasto/c.dim)}${roV('Podia gastar',Math.max(c.sobra,0)/c.dim)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
+  else if(c.phase==='past')ro=roHead('Média por dia')+`<div class="rv">${roV('Gastou',c.gasto/c.dim)}${roV('Podia gastar',Math.max(c.lim,0)/c.dim)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
   else ro=roHead('Planejado')+`<div class="rv">${roV('Podia gastar',c.perDay)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
   $('#dayRo').innerHTML=ro;
 }
@@ -338,7 +338,7 @@ function drawMons(){
   const s=$('#mons'),ax=$('#monsAx'),sc=$('#monSc'),box=$('#monBox'),W=sc.clientWidth,H=sc.clientHeight;if(!W||!H)return;
   const ks=keys().filter(k=>k<=S.month);
   if(!ks.length){ax.innerHTML='';s.setAttribute('width',W);s.innerHTML=`<text class="ax" x="${W/2-27}" y="${H/2}" text-anchor="middle">Os meses aparecem aqui conforme você usa</text>`;$('#monRo').innerHTML='';return}
-  const data=ks.map(k=>{const x=calc(k);return{k,x,g:x.gasto,p:Math.max(x.sobra,0)}});
+  const data=ks.map(k=>{const x=calc(k);return{k,x,g:x.gasto,p:Math.max(x.lim,0)}});
   const mx=Math.max(1,...data.map(d=>Math.max(d.g,d.p))),step=nice(mx/3),ymax=Math.ceil(mx*1.08/step)*step,pt=10,pb=26;
   const gw=Math.max(W/Math.min(ks.length,W<520?4:7),56),Wi=Math.max(W,gw*ks.length),y=v=>pt+(H-pt-pb)*(1-v/ymax);
   let h='',a='';for(let v=0;v<=ymax+1e-6;v+=step){const yy=(pt+(H-pt-pb)*(1-v/ymax)).toFixed(1);h+=`<line class="gl" x1="0" x2="${Wi}" y1="${yy}" y2="${yy}"/>`;a+=`<text class="ax" x="46" y="${(+yy+4).toFixed(1)}" text-anchor="end">${short(v)}</text>`}
