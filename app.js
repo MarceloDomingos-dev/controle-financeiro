@@ -246,7 +246,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='67';
+const APPV='68';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -610,16 +610,31 @@ function autoRule(t){const L=rulesList(),h=L.find(r=>r.key==='hist:'+normS(t.his
 function learn(t,a){if(isGeneric(t))return;if(!S.docs.rules)S.docs.rules={v:1,list:[]};const L=S.docs.rules.list,key=txKey(t),r={key,kind:a.kind};
   if(a.kind==='expense'){r.cat=a.cat;if(a.desc&&a.desc!==t.name&&a.desc!==t.fn)r.desc=a.desc}if(a.kind==='bill')r.bill=a.bill;if(a.kind==='income'){r.income=a.income;r.type=a.type}
   const i=L.findIndex(x=>x.key===key);if(i>=0)L[i]=r;else L.push(r);save('rules')}
-async function readText(file){const buf=await file.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
+async function readText(file){const buf=await file.arrayBuffer(),u=new Uint8Array(buf);
+  if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1252').decode(buf)}}
+// Divide uma linha de CSV respeitando aspas ("a;b" fica numa célula só)
+function csvSplit(l,sep){const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===sep){o.push(c.trim());c=''}else c+=ch}o.push(c.trim());return o}
+// Lê o CSV de extrato. Tolera: separador ; , ou tab, linhas de título antes do cabeçalho, aspas, datas dd/mm/aaaa, dd-mm-aa ou aaaa-mm-dd, e valor em formato brasileiro ou americano.
+// Devolve a lista; quando não dá, a lista vem com .why explicando o que não bateu.
 function parseCSV(text){
-  const lines=text.replace(/^﻿/,'').replace(/\r/g,'').split('\n');
-  const hi=lines.findIndex(l=>l.includes(';')&&/data/i.test(l)&&/valor/i.test(l));if(hi<0)return[];
-  const head=lines[hi].split(';').map(h=>normS(h)),ix=re=>head.findIndex(h=>re.test(h));
-  const iD=ix(/^data/),iH=ix(/hist/),iDe=ix(/descri/),iV=ix(/^valor/),iS=ix(/^saldo/);if(iD<0||iV<0)return[];
-  const out=[];
-  for(const l of lines.slice(hi+1)){if(!l.trim())continue;const c=l.split(';').map(x=>x.trim()),m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(c[iD]||'');if(!m)continue;
-    const v=num(c[iV]);if(!Number.isFinite(v)||v===0)continue;const date=`${m[3]}-${m[2]}-${m[1]}`,hist=iH>=0?c[iH]:'',desc=iDe>=0?c[iDe]:hist;
-    out.push({h:fnv([date,normS(hist),normS(desc),c[iV],iS>=0?c[iS]:''].join('|')),date,hist,name:niceName(desc),v})}
+  const none=why=>{const r=[];r.why=why;return r};
+  const lines=String(text).replace(/^[\uFEFF\u200B]/,'').replace(/\r\n?/g,'\n').split('\n');
+  const isHead=l=>{const x=normS(l);return /data/.test(x)&&/valor/.test(x)};
+  const hi=lines.findIndex(isHead);if(hi<0)return none('não achei a linha de cabeçalho com "Data" e "Valor"');
+  const hl=lines[hi],sep=[';','\t',','].map(c=>[c,hl.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const head=csvSplit(hl,sep).map(h=>normS(h)),ix=re=>head.findIndex(h=>re.test(h));
+  const iD=ix(/^data/),iH=ix(/hist|tipo/),iDe=ix(/descri|estabelec|lancamento$|detalhe/),iV=ix(/^valor/),iS=ix(/^saldo/);
+  if(iD<0||iV<0)return none('o cabeçalho não tem as colunas Data e Valor ('+head.join(' | ').slice(0,80)+')');
+  const out=[];let rows=0,badDate=0,badVal=0;
+  for(const l of lines.slice(hi+1)){if(!l.trim())continue;const c=csvSplit(l,sep);if(c.length<2)continue;rows++;
+    const ds=(c[iD]||'').trim(),m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})/.exec(ds),n=/^(\d{4})-(\d{2})-(\d{2})/.exec(ds);
+    let date;if(m){const y=m[3].length===2?'20'+m[3]:m[3];date=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}else if(n)date=`${n[1]}-${n[2]}-${n[3]}`;else{badDate++;continue}
+    let vs=String(c[iV]||'').trim();if(/^\(.*\)$/.test(vs))vs='-'+vs.slice(1,-1);if(/^\d+\.\d{1,2}$/.test(vs.replace(/[R$\s\u00a0-]/g,'')))vs=vs.replace('.',',');
+    const v=num(vs);if(!Number.isFinite(v)){badVal++;continue}if(v===0)continue;
+    const hist=iH>=0?c[iH]||'':'',desc=(iDe>=0?c[iDe]:'')||hist;
+    out.push({h:fnv([date,normS(hist),normS(desc),c[iV],iS>=0?c[iS]:''].join('|')),date,hist,name:niceName(desc.replace(/\s+/g,' ')),v})}
+  if(!out.length)return none(rows?(badDate?`as datas não estão como dd/mm/aaaa (${badDate} linhas)`:badVal?`não entendi os valores (${badVal} linhas)`:'não há lançamentos com valor'):'o arquivo tem o cabeçalho mas nenhum lançamento');
   return out.reverse();
 }
 const actLabel=a=>a.kind==='share'?`parte de ${a.desc||'alguém'}`:a.kind==='refund'?`estorno de ${a.desc||'gasto'}`:a.kind==='ignore'?'ignorar':a.kind==='bill'?`conta ${a.bill}`:a.kind==='income'?`renda ${a.income||'nova'}`:catOf(a.cat).n;
@@ -897,7 +912,7 @@ function renderImport(){
     f.innerHTML=impTop(IMP.source==='bank'?'Do banco':'Importar extrato')+`<p class="mute small" style="text-align:center;margin:0 0 12px">${shortDate(IMP.from)} a ${shortDate(IMP.to)} · ${IMP.all.length} lançamentos ${IMP.source==='bank'?'no banco':'no arquivo'}${IMP.item&&IMP.item.lastUpdatedAt?` · o Pluggy buscou no banco ${esc(whenTxt(IMP.item.lastUpdatedAt))}`:''}</p>
     <div class="fg">${mk}</div>
     <div class="kpis"><div><b>${auto.length}</b><span>reconhecidos</span></div><div><b>${ask}</b><span>para perguntar</span></div><div><b>${IMP.dup}</b><span>repetidos</span></div></div>
-    ${auto.length?`<p class="qlab">Vou lançar sozinho</p><div class="fg">${auto.slice(0,8).map(t=>`<div class="arow"><span>${t.v<0?'−':'+'} ${money(Math.abs(t.v))} · ${esc(t.fn||t.name)}</span><span>${esc(actLabel(autoRuleFor(t)))}</span></div>`).join('')}${auto.length>8?`<div class="arow"><span>e mais ${auto.length-8}</span><span></span></div>`:''}</div>`:''}
+    ${auto.length?`<p class="qlab">Vou lançar sozinho</p><div class="fg">${auto.slice(0,8).map(t=>`<div class="arow"><span>${t.v<0?'−':'+'} ${money(Math.abs(t.v))} · ${esc(t.fn||t.name)}</span><span>${esc(actLabel(autoRule(t)))}</span></div>`).join('')}${auto.length>8?`<div class="arow"><span>e mais ${auto.length-8}</span><span></span></div>`:''}</div>`:''}
     <p class="err" id="ferr"></p><button type="button" class="btn wide" data-imp="go"${sel.length?'':' disabled'}>${sel.length?(ask?`Continuar e classificar ${ask}`:'Importar'):'Nada novo para importar'}</button>`;return}
   if(IMP.stage==='q'){
     const t=IMP.queue[IMP.i];if(!t){IMP.stage='done';return renderImport()}
@@ -928,9 +943,11 @@ function buildImport(all,source){
 }
 async function handleFile(file){
   const err=$('#ferr');
-  try{const all=parseCSV(await readText(file));if(!all.length){err.textContent='Não reconheci esse arquivo. Exporte o extrato do Inter em CSV.';return}
-    IMP=buildImport(all,'csv');renderImport();
-  }catch(e){err.textContent='Não consegui ler esse arquivo.'}
+  let step='abrir o arquivo';
+  try{const txt=await readText(file);step='entender as colunas';const all=parseCSV(txt);
+    if(!all.length){err.textContent='Não reconheci esse arquivo: '+(all.why||'formato diferente do esperado')+'. Exporte o extrato do Inter em CSV.';return}
+    step='montar a lista';IMP=buildImport(all,'csv');renderImport();
+  }catch(e){IMP=null;const f2=$('#ferr');if(f2)f2.textContent='Não consegui ler esse arquivo (falhou ao '+step+'). Tente de novo; se repetir, me mande esta mensagem.'}
 }
 const hasBank=()=>!!(window.FIN_CONFIG&&window.FIN_CONFIG.worker&&S.user);
 async function fetchBank(fromM){
