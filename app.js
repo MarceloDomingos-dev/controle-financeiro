@@ -246,7 +246,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='68';
+const APPV='69';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -908,9 +908,10 @@ function renderImport(){
   if(IMP.stage==='sum'){
     const on=t=>IMP.months[t.date.slice(0,7)].on,sel=IMP.fresh.filter(on),auto=sel.filter(t=>autoRule(t)),ask=sel.length-auto.length;
     const mk=Object.keys(IMP.months).sort().reverse().map(k=>{const m=IMP.months[k];return`<label class="mrow"><span><b>${label(k)}</b><small>${m.n} ${m.n===1?'novo':'novos'}${m.dup?` · ${m.dup} já importados`:''}${S.docs[k]?'':' · mês ainda não existe no app'}</small></span><input class="sw" type="checkbox" data-mk="${k}"${m.on?' checked':''}${m.n?'':' disabled'}></label>`}).join('');
-    if(!IMP.all.length){f.innerHTML=impTop('Importar')+`<div class="card imp"><h2>Nada novo</h2><p class="mute">O banco não trouxe lançamentos no período.</p><button type="button" class="btn wide" data-close>Fechar</button></div>`;return}
+    if(!IMP.all.length){f.innerHTML=impTop('Importar')+`<div class="card imp"><h2>Nada novo</h2><p class="mute">${IMP.old?`Todos os ${IMP.old} lançamentos do arquivo são de ${shortDate(IMP.cut)} ou antes, que o app já conferiu com o banco.`:'O banco não trouxe lançamentos no período.'}</p>${IMP.old?'<button type="button" class="btn alt wide" data-imp="older">Importar mesmo assim</button>':''}<button type="button" class="btn wide" data-close>Fechar</button></div>`;return}
     f.innerHTML=impTop(IMP.source==='bank'?'Do banco':'Importar extrato')+`<p class="mute small" style="text-align:center;margin:0 0 12px">${shortDate(IMP.from)} a ${shortDate(IMP.to)} · ${IMP.all.length} lançamentos ${IMP.source==='bank'?'no banco':'no arquivo'}${IMP.item&&IMP.item.lastUpdatedAt?` · o Pluggy buscou no banco ${esc(whenTxt(IMP.item.lastUpdatedAt))}`:''}</p>
     <div class="fg">${mk}</div>
+    ${IMP.old?`<p class="mute small" style="text-align:center;margin:0 0 12px">Só lançamentos depois de ${shortDate(IMP.cut)}, a última conferência com o banco. ${IMP.old} mais antigos ficaram de fora. <button type="button" class="link" data-imp="older">Incluir todos</button></p>`:''}
     <div class="kpis"><div><b>${auto.length}</b><span>reconhecidos</span></div><div><b>${ask}</b><span>para perguntar</span></div><div><b>${IMP.dup}</b><span>repetidos</span></div></div>
     ${auto.length?`<p class="qlab">Vou lançar sozinho</p><div class="fg">${auto.slice(0,8).map(t=>`<div class="arow"><span>${t.v<0?'−':'+'} ${money(Math.abs(t.v))} · ${esc(t.fn||t.name)}</span><span>${esc(actLabel(autoRule(t)))}</span></div>`).join('')}${auto.length>8?`<div class="arow"><span>e mais ${auto.length-8}</span><span></span></div>`:''}</div>`:''}
     <p class="err" id="ferr"></p><button type="button" class="btn wide" data-imp="go"${sel.length?'':' disabled'}>${sel.length?(ask?`Continuar e classificar ${ask}`:'Importar'):'Nada novo para importar'}</button>`;return}
@@ -935,11 +936,17 @@ function renderImport(){
   const n=IMP.auto+IMP.done;
   f.innerHTML=impTop('Pronto')+`<div class="card imp"><h2>${n} ${n===1?'lançamento importado':'lançamentos importados'}</h2><p class="mute">${IMP.auto} reconhecidos sozinhos e ${IMP.done} classificados por você.${IMP.skip?` ${IMP.skip} ${IMP.skip===1?'ficou':'ficaram'} para depois: na próxima importação eu pergunto de novo.`:''}</p><button type="button" class="btn wide" data-close>Ver meus gastos</button></div>`;
 }
-function buildImport(all,source){
-  const seen=new Set(keys().flatMap(k=>S.docs[k].seen)),isDup=t=>seen.has(t.h)||seen.has(fpOf(t)),fresh=all.filter(t=>!isDup(t)),months={},tk=keyOf(new Date());
+// Última data que o app já conferiu com o banco: a mais recente entre os lançamentos já importados (guardados em `seen`).
+function lastChecked(){let m='';for(const k of keys())for(const h of S.docs[k].seen){const x=/^f:(\d{4}-\d{2}-\d{2})\|/.exec(h);if(x&&x[1]>m)m=x[1]}return m}
+function buildImport(all,source,all0){const orig=all;
+  const seen=new Set(keys().flatMap(k=>S.docs[k].seen)),isDup=t=>seen.has(t.h)||seen.has(fpOf(t)),months={},tk=keyOf(new Date());
+  // Arquivo CSV: só entra o que é depois da última conferência com o banco (o resto o app já tem ou já decidiu)
+  const cut=source==='csv'&&!all0?lastChecked():'',old=cut?all.filter(t=>t.date<=cut).length:0;
+  if(cut)all=all.filter(t=>t.date>cut);
+  const fresh=all.filter(t=>!isDup(t));
   for(const t of all){const k=t.date.slice(0,7);months[k]=months[k]||{n:0,dup:0,on:false};isDup(t)?months[k].dup++:months[k].n++}
   for(const k in months)months[k].on=months[k].n>0&&(!!S.docs[k]||k===tk);
-  return{stage:'sum',source,all,fresh,months,from:all[0]?.date,to:all[all.length-1]?.date,dup:all.length-fresh.length,auto:0,done:0,skip:0};
+  return{stage:'sum',source,all,fresh,months,from:all[0]?.date,to:all[all.length-1]?.date,dup:all.length-fresh.length,auto:0,done:0,skip:0,cut,old,raw:all0||orig};
 }
 async function handleFile(file){
   const err=$('#ferr');
@@ -1031,7 +1038,11 @@ let lockY=0,locked=false;
 function lockBody(){if(locked)return;locked=true;lockY=window.scrollY;Object.assign(document.body.style,{position:'fixed',top:-lockY+'px',left:'0',right:'0'})}
 function unlockBody(){if(!locked)return;locked=false;Object.assign(document.body.style,{position:'',top:'',left:'',right:''});window.scrollTo(0,lockY)}
 const VV=window.visualViewport;
-function fitScrim(){const sc=$('#scrim');if(!VV||sc.hidden)return;sc.style.top=VV.offsetTop+'px';sc.style.height=VV.height+'px'}
+// Só ajusta à área visível quando o teclado está aberto; sem teclado a folha ocupa a tela toda (evita folha cortada e toque errado no iPhone, ex.: durante uma ligação)
+function fitScrim(){const sc=$('#scrim');if(!VV||sc.hidden)return;
+  if(window.innerHeight-VV.height<120){sc.style.top=sc.style.height='';return}
+  sc.style.top=VV.offsetTop+'px';sc.style.height=VV.height+'px'}
+window.addEventListener('orientationchange',()=>setTimeout(fitScrim,300));window.addEventListener('pageshow',fitScrim);document.addEventListener('visibilitychange',fitScrim);document.addEventListener('focusout',()=>setTimeout(fitScrim,250));
 if(VV){VV.addEventListener('resize',fitScrim);VV.addEventListener('scroll',fitScrim)}
 function submitSheet(ev){
   ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='wish'){saveWish();return}if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
@@ -1141,6 +1152,7 @@ document.addEventListener('click',e=>{
   if('import' in ds){openImport();return}
   if(ds.qk){qPick(ds.qk,ds.qv);return}
   if(ds.imp==='go'){impGo();return}
+  if(ds.imp==='older'){if(IMP&&IMP.raw){IMP=buildImport(IMP.raw,'csv',IMP.raw);renderImport()}return}
   if(ds.imp==='bank'){importFromBank();return}
   if(ds.imp==='pending'){openPending();return}
   if('signin' in ds){signIn();return}
