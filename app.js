@@ -254,7 +254,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='75';
+const APPV='76';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -648,12 +648,14 @@ function parseCSV(text){
 const actLabel=a=>a.kind==='share'?`parte de ${a.desc||'alguém'}`:a.kind==='refund'?`estorno de ${a.desc||'gasto'}`:a.kind==='ignore'?'ignorar':a.kind==='bill'?`conta ${a.bill}`:a.kind==='income'?`renda ${a.income||'nova'}`:catOf(a.cat).n;
 // Já veio do banco (ou do CSV antigo)? Os lançamentos anotados à mão não têm esse vínculo.
 const linked=x=>!!x.bk||String(x.id).startsWith('inter-');
+const csvBk=x=>/^p[0-9a-z]{1,8}$/.test(x.bk||''); // vínculo curto vem do extrato CSV; o do Pluggy é um código longo
+const partsFor=(b,t)=>b.parts>1&&b.amount>0?Math.max(1,Math.round(Math.abs(t.v)/(b.amount/b.parts))):1; // um Pix de R$ 80 numa conta de R$ 40 por parte paga duas partes
 const dDiff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
 // Gastos anotados à mão que podem ser este lançamento do banco: mesmo valor, data até 2 dias antes ou 3 depois.
 function manualMatches(t,cat){
   if(t.v>=0)return[];const amt=Math.abs(t.v),k=t.date.slice(0,7),out=[];
   for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;
-    for(const e of d.expenses){if(linked(e)||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(cat&&e.cat!==cat)continue;out.push({k:mk,e,dd})}}
+    for(const e of d.expenses){if((linked(e)&&!csvBk(e))||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(cat&&e.cat!==cat)continue;out.push({k:mk,e,dd})}} // gasto ligado só pelo CSV também vira par do lançamento do Pluggy (evita contar duas vezes)
   return out.sort((a,b)=>Math.abs(a.dd)-Math.abs(b.dd));
 }
 function fillTimes(txs){const tm={};for(const t of txs)if(t.time)tm[t.h]=t.time;const ch=new Set();
@@ -683,11 +685,11 @@ function applyTx(t,a){
     if(m){m.e.bk=t.h;if(t.time)m.e.time=t.time;if(m.k!==k)save(m.k)}
     else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.fn||cleanBankName(t.name)).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h,...(t.time?{time:t.time}:{})})}
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
-    if(b){if(b.man>0)b.man--;else{b.paidN=Math.min(b.parts,b.paidN+1);b.paid=b.paidN>=b.parts}}
+    if(b){let n=partsFor(b,t);const u=Math.min(b.man||0,n);b.man=(b.man||0)-u;n-=u;if(n>0){b.paidN=Math.min(b.parts,b.paidN+n);b.paid=b.paidN>=b.parts}}
     else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0});
     addFx(d,t,b?b.name:a.bill)}
   else if(a.kind==='share'){const g=S.docs[a.k]?.groups.find(x=>x.id===a.gid),p=g&&g.shares.find(x=>x.id===a.sid);if(p){p.got=true;p.bk=t.h;if(a.k!==k)save(a.k)}}
-  else if(a.kind==='income'){const nm=x=>normS(x.name)===normS(a.income),i=d.incomes.find(x=>nm(x)&&!x.received)||d.incomes.find(x=>nm(x)&&x.received&&!linked(x));
+  else if(a.kind==='income'){const nm=x=>normS(x.name)===normS(a.income),i=d.incomes.find(x=>nm(x)&&!x.received)||d.incomes.find(x=>nm(x)&&x.received&&!linked(x))||d.incomes.find(x=>!linked(x)&&Math.abs(x.amount-amt)<.004&&(x.day==null||Math.abs(x.day-day)<=3)); // entrada anotada à mão com o mesmo valor e dia próximo é a mesma do Pix
     if(i){i.received=true;i.amount=amt;i.bk=t.h}else d.incomes.push({id:uid(),name:(a.income||t.name).slice(0,60),type:TYPES[a.type]?a.type:'outro',amount:amt,day,bd:false,received:true,bk:t.h})}
   return k;
 }
@@ -795,7 +797,7 @@ function openBankNew(h){
 // Quantos pagamentos desta conta o banco já mostrou neste mês (lançamentos reconhecidos pela regra da conta).
 function bankPaidCount(k,b){
   if(!BANK||!S.docs[k])return 0;const seen=new Set(S.docs[k].seen);
-  return (BANK.txs||[]).filter(t=>t.date.slice(0,7)===k&&t.v<0&&(seen.has(t.h)||seen.has(fpOf(t)))).filter(t=>{const r=ruleFor(t);return (r&&r.kind==='bill'&&normS(r.bill)===normS(b.name))||(b.parts===1&&Math.abs(Math.abs(t.v)-b.amount)<.005)}).length;
+  return (BANK.txs||[]).filter(t=>t.date.slice(0,7)===k&&t.v<0&&(seen.has(t.h)||seen.has(fpOf(t)))).filter(t=>{const r=ruleFor(t);return (r&&r.kind==='bill'&&normS(r.bill)===normS(b.name))||(b.parts===1&&Math.abs(Math.abs(t.v)-b.amount)<.005)}).reduce((s,t)=>s+partsFor(b,t),0);
 }
 // Marcação à mão que o banco já confirmou não fica esperando confirmação.
 // Parte de divisão marcada como recebida, mas sem o Pix ligado (ex.: desmarcou e marcou de novo, ou o celular salvou uma cópia velha):
