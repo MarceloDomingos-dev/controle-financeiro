@@ -163,3 +163,4 @@ App pessoal de finanças do Marcelo (PWA, branco e verde, estilo Apple), usado p
 - 2026-12-09 · Regras do Firestore presas ao ID de usuário e ao login Google (já publicadas no console)
 - 2026-12-09 · Worker não devolve mais detalhes técnicos de erro (alerta do CodeQL: exposição de stack trace)
 - 2026-12-09 · Divisão recebida sem o Pix ligado volta a ligar sozinha (diferença de R$ 250 na conferência)
+- 2026-12-17 · Auditoria de idiomas (v75): datas do banco e validade da autorização sem "de" em português, 'já descontado na conta fixa', erros de importação de CSV, 'Pix para/de', Resgate/Aplicação, divisão de gastos e nomes digitados nos chips traduzidos; teste novo tests/idiomas.py compara as telas em pt, en e es

@@ -254,7 +254,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='74';
+const APPV='75';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -710,7 +710,7 @@ const BANKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function whenTxt(iso){const d=new Date(iso);if(!iso||isNaN(d))return'';const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);
   const diff=Math.round((t-x)/864e5),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  return diff===0?`hoje, ${hm}`:diff===1?`ontem, ${hm}`:diff===-1?`amanhã, ${hm}`:`${d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}, ${hm}`}
+  return diff===0?`hoje, ${hm}`:diff===1?`ontem, ${hm}`:diff===-1?`amanhã, ${hm}`:`${d.getDate()} ${MS[d.getMonth()]}, ${hm}`}
 const bankName=()=>{const a=(BANK?.accounts||[])[0];return a&&a.name?niceName(a.name):'Seu banco'};
 const bankBal=()=>(BANK?.accounts||[]).reduce((s,a)=>s+(+a.balance||0),0);
 // Saldo do extrato CSV importado: vale enquanto for mais novo que a última busca do Pluggy no banco
@@ -776,7 +776,7 @@ function renderBankSheet(){
       h+=`<${nw?'button type="button"':'div'} class="btx"${nw?` data-bnew="${esc(t.h)}"`:''}><span class="t"><b>${esc(t.fn||t.name)}</b><small>${esc(t.pay||payLabel(t))}${t.time?' · '+t.time:''}</small></span><span class="bx"><span class="a${isIn?' in':''}">${isIn?'+':'−'} ${money(Math.abs(t.v))}</span>${tag}</span></${nw?'button':'div'}>`}
     h+=`</div>`}
   const cx=it.consentExpiresAt?new Date(it.consentExpiresAt):null;
-  const C=[['Situação',st.t],['O Pluggy buscou no banco',it.lastUpdatedAt?whenTxt(it.lastUpdatedAt):'—'],['Próxima busca',nextBankTxt()||'—'],['Autorização vale até',cx&&!isNaN(cx)?cx.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}):'—'],['O site conferiu o Pluggy',whenTxt(new Date(BANK.at).toISOString())]];
+  const C=[['Situação',st.t],['O Pluggy buscou no banco',it.lastUpdatedAt?whenTxt(it.lastUpdatedAt):'—'],['Próxima busca',nextBankTxt()||'—'],['Autorização vale até',cx&&!isNaN(cx)?`${cx.getDate()} ${MS[cx.getMonth()]} ${cx.getFullYear()}`:'—'],['O site conferiu o Pluggy',whenTxt(new Date(BANK.at).toISOString())]];
   h+=`<p class="qlab">Conexão</p><div class="fg">${C.map(r=>`<div class="arow"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join('')}</div>
   <p class="mute small" style="margin:0 4px 14px">Só leitura: pelo Open Finance o app vê o saldo e o extrato, mas não consegue mover dinheiro. O Meu Pluggy busca no banco uma vez por dia, então um Pix aparece aqui no dia seguinte. Se quiser ver antes, anote à mão: quando o banco trouxer, o app junta os dois e não conta em dobro.</p>
   <a class="btn alt wide" href="https://meu.pluggy.ai" target="_blank" rel="noopener">Abrir o Meu Pluggy</a>`;
@@ -970,7 +970,7 @@ function renderImport(){
     if(out){const bl=d.bills.filter(b=>b.track&&(!b.paid||b.man>0)),mm=manualMatches(t).slice(0,3);
       if(mm.length)h+=`<p class="qlab">Você já anotou esse gasto?</p><div class="qchips">${mm.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="link" data-qv="${esc(v)}" aria-pressed="${sel.kind==='link'&&sel.link===v}">É este: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
       h+=`<p class="qlab">${mm.length?'Ou é um gasto novo do dia a dia?':'É um gasto do dia a dia?'}</p><div class="cats">${CATS.map(x=>`<button type="button" class="cat${sel.kind==='expense'&&sel.cat===x.id?' on':''}" data-qk="expense" data-qv="${x.id}">${ico(x)}<span>${x.n}</span></button>`).join('')}</div>`;
-      if(bl.length)h+=`<p class="qlab">Ou é o pagamento de uma conta fixa?</p><div class="qchips">${bl.map(b=>`<button type="button" class="chip" data-qk="bill" data-qv="${esc(b.name)}" aria-pressed="${sel.kind==='bill'&&sel.bill===b.name}">${esc(b.name)}${b.parts>1?` · ${b.paidN}/${b.parts}`:''}${b.man>0?' · marcada à mão':''}</button>`).join('')}</div>`}
+      if(bl.length)h+=`<p class="qlab">Ou é o pagamento de uma conta fixa?</p><div class="qchips">${bl.map(b=>`<button type="button" class="chip" data-qk="bill" data-qv="${esc(b.name)}" aria-pressed="${sel.kind==='bill'&&sel.bill===b.name}"><span data-ut>${esc(b.name)}</span>${b.parts>1?` · ${b.paidN}/${b.parts}`:''}${b.man>0?' · marcada à mão':''}</button>`).join('')}</div>`}
     else{const il=d.incomes.filter(i=>!i.received||!linked(i)),rf=allRefundTargets(t).slice(0,3),shs=shareTargets(t).slice(0,3);
       if(shs.length)h+=`<p class="qlab">É a parte de alguém num gasto dividido?</p><div class="qchips">${shs.map(m=>{const v=m.k+'|'+m.g.id+'|'+m.p.id;return`<button type="button" class="chip" data-qk="share" data-qv="${esc(v)}" aria-pressed="${sel.kind==='share'&&sel.share===v}">${esc(m.p.who||'Alguém')} · ${esc(m.g.name||'gasto dividido')}</button>`}).join('')}</div>`;
       if(rf.length)h+=`<p class="qlab">É estorno de um gasto?</p><div class="qchips">${rf.map(m=>{const v=m.k+'|'+m.e.id;return`<button type="button" class="chip" data-qk="refund" data-qv="${esc(v)}" aria-pressed="${sel.kind==='refund'&&sel.ref===v}">Estorno de: ${esc(m.e.desc||catOf(m.e.cat).n)} · ${esc(shortDate(m.e.date))}</button>`}).join('')}</div>`;
@@ -1062,7 +1062,7 @@ function openSheet(mode,id,kk){
     const g0=grpOf(doc,it),rowsEl=$('#sRows'),row=p=>`<div class="srow" data-sid="${esc(p?.id||'')}"><input name="sw" type="text" maxlength="40" placeholder="Quem" aria-label="Quem" value="${esc(p?.who||'')}"><label class="samt"><span>R$</span><input name="sv" inputmode="decimal" placeholder="0,00" aria-label="Valor da parte" value="${p?String(p.v.toFixed(2)).replace('.',','):''}"></label><label class="sgot"><input type="checkbox" name="sg"${p?.got?' checked':''}>Já recebi</label><button type="button" class="sdel" aria-label="Remover pessoa">×</button></div>`;
     const gx=new Set(g0?doc.expenses.filter(x=>x.grp===g0.id&&x.id!==it.id).map(x=>x.id):[]);
     const cands=()=>{const dt=E.date.value,dk=dt.slice(0,7),dd=S.docs[dk]||EMPTY;return dd.expenses.filter(x=>x.id!==it?.id&&((g0&&x.grp===g0.id)||(!x.grp&&dt&&Math.abs(dDiff(x.date,dt))<=1))).sort((p,q)=>(gx.has(q.id)?1:0)-(gx.has(p.id)?1:0)||p.date.localeCompare(q.date)||(p.time||'').localeCompare(q.time||''))};
-    const drawGx=()=>{const L=cands();$('#gxWrap').hidden=false;$('#gxList').innerHTML=`<span class="chip me" aria-pressed="true">${esc(E.desc.value.trim()||'Este gasto')} · ${money(num(E.amount.value)||0)} · este</span>`+L.map(x=>`<button type="button" class="chip" data-gx="${esc(x.id)}" aria-pressed="${gx.has(x.id)}">${esc(x.desc||catOf(x.cat).n)} · ${money(x.total||x.amount)}</button>`).join('')};
+    const drawGx=()=>{const L=cands();$('#gxWrap').hidden=false;$('#gxList').innerHTML=`<span class="chip me" aria-pressed="true">${E.desc.value.trim()?`<span data-ut>${esc(E.desc.value.trim())}</span>`:'Este gasto'} · ${money(num(E.amount.value)||0)} · este</span>`+L.map(x=>`<button type="button" class="chip" data-gx="${esc(x.id)}" aria-pressed="${gx.has(x.id)}"><span data-ut>${esc(x.desc||catOf(x.cat).n)}</span> · ${money(x.total||x.amount)}</button>`).join('')};
     const gTot=()=>(num(E.amount.value)||0)+cands().filter(x=>gx.has(x.id)).reduce((a2,x)=>a2+(x.total||x.amount),0);
     const sum=()=>{const tot=gTot(),R=[...rowsEl.querySelectorAll('.srow')],o=R.reduce((a2,r)=>a2+(num(r.querySelector('[name=sv]').value)||0),0),pend=R.reduce((a2,r)=>a2+(r.querySelector('[name=sg]').checked?0:(num(r.querySelector('[name=sv]').value)||0)),0);
       $('#sSum').innerHTML=o>tot+.004?'<span class="neg">As partes dos outros passam do total.</span>':(gx.size?`Total da divisão: <b>${money(tot)}</b> · `:'')+`Sua parte: <b>${money(Math.max(tot-o,0))}</b>${pend>0?` · falta receber ${money(pend)}`:''}`};
