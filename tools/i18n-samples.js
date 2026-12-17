@@ -453,6 +453,8 @@ module.exports = {
     ["Editar reserva", "Edit reserve", "Editar reserva"],
     ["Para quê", "What for", "Para qué"],
     ["Para o dia", "For day", "Para el día"],
+    ["Para o dia 29/12", "For 29/12", "Para el 29/12"],
+    ["R$ 500,00 guardados", "R$ 500,00 set aside", "R$ 500,00 guardados"],
     ["Sem data", "No date", "Sin fecha"],
     ["Liberar o dinheiro", "Release the money", "Liberar el dinero"],
     ["Dinheiro liberado", "Money released", "Dinero liberado"],
