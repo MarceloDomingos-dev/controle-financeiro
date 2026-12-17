@@ -22,7 +22,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(**({'executable_path':os.environ['CHROMIUM']} if os.environ.get('CHROMIUM') else {})); errs=[]; ok=True
         ctx=await b.new_context(viewport={"width":393,"height":852},locale='pt-BR')
-        D={"v":1,"investPct":0,"incomes":[],"bills":[],"expenses":[],"seen":["f:2026-12-02|4720|o|pix"]}
+        D={"v":1,"investPct":0,"incomes":[],"bills":[],"expenses":[{"id":"m1","amount":47.2,"cat":"outros","date":"2026-12-02","desc":"Gasto fictício anotado à mão","t":1}],"seen":["f:2026-12-02|4720|o|pix"]}
         SEEDJS=FAKE+';Object.assign(window.firebase.__store,'+J.dumps({'users/u1/fin/2026-12':D})+');'
         await prep(ctx)
         async def gst(route): await route.fulfill(body=SEEDJS if 'app-compat' in route.request.url else '', content_type='application/javascript')
@@ -37,6 +37,8 @@ async def main():
         h=await pg.evaluate("document.querySelector('#scrim').style.height"); print('altura da folha corrigida:',h=='' ); ok&=(h=='')
         await pg.set_input_files('#csvIn',fp); await pg.wait_for_timeout(400)
         t=await pg.inner_text('#sheet'); c1=('1 lançamentos' in t) and ('depois de 2 dez' in t); print('só depois da última conferência:',c1); ok&=c1
+        bk=await pg.evaluate("(firebase.__store['users/u1/fin/2026-12'].expenses.find(e=>e.id==='m1')||{}).bk||''"); c4=bool(bk); print('gasto à mão ligado ao extrato:',c4); ok&=c4
+        cb0=await pg.evaluate("localStorage.getItem('fin:csvBal')"); c0=bool(cb0); print('saldo guardado ao escolher o arquivo:',c0); ok&=c0
         await pg.click('[data-imp=older]'); await pg.wait_for_timeout(300)
         t=await pg.inner_text('#sheet'); c2='2 lançamentos' in t; print('incluir todos:',c2); ok&=c2
         await pg.click('[data-imp=go]'); await pg.wait_for_timeout(300)
