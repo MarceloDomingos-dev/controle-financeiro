@@ -48,6 +48,7 @@ function norm(d,k){
     incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{}),...((i.carry==null?i.type==='extra'&&/^saldo que veio de/i.test(String(i.name||'')):i.carry)?{carry:true}:{})})),
     bills:A(d.bills).map((b,n)=>{const wk=normWk(b.wk),parts=wk&&k?wkCount(k,wk.dow):Math.max(1,Math.min(31,Math.round(+b.parts)||1)),pn=b.paidN!=null&&Number.isFinite(+b.paidN)?Math.round(+b.paidN):(b.paid?parts:0),paidN=Math.max(0,Math.min(parts,pn));
       return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:wk&&k?r2(wk.price*parts):+b.amount||0,...(wk?{wk}:{}),day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0)),card:b.card==null?/cart[aã]o|fatura/i.test(String(b.name||'')):!!b.card}}),
+    reserves:A(d.reserves).map((r,n)=>({id:String(r.id||'r'+n),name:String(r.name||'Reserva').slice(0,60),amount:Math.max(0,r2(+r.amount||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:''})).filter(r=>r.amount>0),
     seen:Array.isArray(d.seen)?d.seen.filter(x=>typeof x==='string').slice(-4000):[],
     expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:catFix(e.cat,e.desc),amount:+e.amount||0,t:+e.t||0,...(e.fx?{fx:1}:{}),...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{}),...(/^\d{2}:\d{2}$/.test(e.time)?{time:e.time}:{}),...normSplit(e)})),
     groups:A(d.groups).map((g,n)=>({id:String(g.id||'g'+n),name:String(g.name||'').slice(0,60),shares:normShares(g.shares)}))});
@@ -83,14 +84,14 @@ function calc(k){
   const sm=a=>a.reduce((s,x)=>s+x.amount,0);
   const prev=sm(inc),rec=sm(inc.filter(i=>i.received)),sal=sm(inc.filter(i=>i.type==='salario'));
   const fix=sm(bills.filter(b=>!b.outside&&!b.card)),card=sm(bills.filter(b=>!b.outside&&b.card)),fora=sm(bills.filter(b=>b.outside));
-  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,owed=d.groups.reduce((t,g)=>t+owedG(g),0),gasto=sm(ex.filter(x=>!x.fx))+owed,disp=sobra-gasto; // parte de alguém que ainda não pagou conta como gasto meu até o Pix chegar (ou eu marcar como recebida)
+  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,owed=d.groups.reduce((t,g)=>t+owedG(g),0),gasto=sm(ex.filter(x=>!x.fx))+owed,res=sm(d.reserves),disp=sobra-gasto-res; // parte de alguém que ainda não pagou conta como gasto meu até o Pix chegar (ou eu marcar como recebida)
   const dim=dimOf(k),tk=keyOf(new Date()),phase=k<tk?'past':k>tk?'future':'now';
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
   const free=Math.max(sobra,0),exp=free*day/dim,plannedWeek=free/dim*7;
   const perWeek=phase==='now'?Math.max(disp,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
   const perDay=phase==='now'?Math.max(disp,0)/left:phase==='future'?free/dim:gasto/dim;
-  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
+  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
     incRec:inc.filter(i=>i.received).length,billPaid:bills.filter(b=>b.track&&b.paid).length,billN:bills.filter(b=>b.track).length};
 }
 function status(c){
@@ -166,7 +167,7 @@ function renderHome(c){
   if(showSetup){const p=prevKey(S.month);
     setup.innerHTML=`<h2>${label(S.month)} ainda está vazio</h2><p class="mute">${p?`Posso montar o mês com a renda fixa e as contas de ${label(p)}. Os extras não entram, e tudo começa como não recebido e não pago.`:'Comece adicionando sua renda e suas contas fixas.'}</p><div class="acts">${p?`<button class="btn" data-act="copy">Copiar de ${label(p)}</button>`:''}<button class="btn alt" data-act="blank">Começar do zero</button></div>`;return}
   if(!S.loaded)return;
-  renderBankCard(c);renderWish(c);
+  renderBankCard(c);renderRes(c);renderWish(c);
   const pd=$('#pend');pd.hidden=!PEND.length;if(PEND.length)pd.textContent=`${PEND.length} ${PEND.length===1?'lançamento novo do banco espera':'lançamentos novos do banco esperam'} você classificar`;
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
   const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
@@ -192,6 +193,7 @@ function renderHome(c){
     +row('Investimento','− '+money(c.inv),{sub:`${c.ip}% do salário`})
     +row('Sobra do mês',money(c.sobra),{t:1,sub:'antes dos gastos do dia a dia'})
     +row('Gastos do dia a dia','− '+money(c.gasto),{tab:'gastos',sub:c.prev>0?`${pct(c.gasto/c.prev)} da renda do mês`:''})
+    +(c.res>0?row('Dinheiro reservado','− '+money(c.res),{sub:'guardado para o que você separou'}):'')
     +row(c.disp<0?'Passou do limite':'Disponível agora',money(c.disp),{t:1,v:c.disp<0?'neg':'pos',sub:'o que ainda pode gastar'})
     +row('Pago por fora',money(c.fora),{sub:'só registro, não sai do salário',v:'mu'});
   const rec=sortEx(c.ex).slice(0,5);
@@ -252,7 +254,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='73';
+const APPV='74';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -734,7 +736,7 @@ function bankCheck(c){
   const pBill=c.bills.filter(b=>!b.outside).reduce((s,b)=>s+b.amount*(b.track?1-b.paidN/b.parts:1),0);
   const pShare=c.d.groups.reduce((s,g)=>s+g.shares.filter(x=>!x.bk&&x.got).reduce((a,x)=>a+x.v,0),0); // parte ainda não paga já está descontada do Disponível
   const man=c.ex.filter(e=>!linked(e)).reduce((s,e)=>s+paidOf(e),0)+c.bills.filter(b=>!b.outside&&b.track&&b.man>0).reduce((s,b)=>s+b.amount*b.man/b.parts,0);
-  const byBank=bal+pInc+pShare-pBill-c.inv-man,diff=byBank-c.disp;
+  const byBank=bal+pInc+pShare-pBill-c.inv-man,diff=byBank-(c.disp+c.res);
   return{bal,pInc:pInc+pShare,pBill,inv:c.inv,man,byBank,diff,ok:Math.abs(diff)<0.5};
 }
 const diffMsg=ck=>ck.diff<0
@@ -764,7 +766,7 @@ function renderBankSheet(){
   if(ck){const L=[[csvNewer()?'Saldo do extrato CSV':'Saldo no banco',money(ck.bal)],['+ Rendas que ainda vão cair',money(ck.pInc)],['− Contas que faltam pagar',money(ck.pBill)]];
     if(ck.inv>0)L.push(['− Investimento do mês',money(ck.inv)]);
     if(ck.man>.004)L.push(['− Anotados à mão, sem par no banco',money(ck.man)]);
-    L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp)]);
+    L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp+c.res)]);
     h+=`<p class="qlab">Conferência com o app</p><div class="fg">${L.map((r,i)=>`<div class="arow${i>=L.length-2?' tot':''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div><p class="bnote ${ck.ok?'ok':'warn'}">${ck.ok?'Bate certinho: o que está no banco e o que está no app contam a mesma história.':esc(diffMsg(ck))}</p>`}
   const txs=(BANK.txs||[]).slice().reverse().filter(t=>t.date>=addMonth(tk,-1)+'-01').sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||'')).slice(0,60); // mais recentes primeiro, também dentro do dia
   if(txs.length){let last='';h+=`<p class="qlab">Extrato do banco</p><div class="fg">`;
@@ -865,6 +867,41 @@ function wishPlan(){
   }
   return out;
 }
+// ---- Reservas: dinheiro separado para algo, com nome e data. Sai do "Disponível" do mês da data até ser liberado. ----
+const SAFE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 018 0V10"/></svg>';
+const dmy=ds=>ds?`${ds.slice(8)}/${ds.slice(5,7)}`:'';
+function renderRes(c){
+  const H=$('#rHead'),L=$('#reslist');if(!H||!L)return;const on=S.loaded;H.hidden=!on;L.hidden=!on;if(!on)return;
+  const items=c.d.reserves.slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  $('#resSum').textContent=items.length?`${money(c.res)} guardados`:'';
+  L.innerHTML=(items.length?items.map(r=>`<div class="it wi"><span class="ico wico">${SAFE}</span><span class="t"><b data-ut>${esc(r.name)}</b><small>${r.date?'Para o dia '+dmy(r.date):'Sem data'}</small></span><button type="button" class="wv" data-edit="res" data-id="${esc(r.id)}" aria-label="Editar reserva"><span class="a">${money(r.amount)}</span>${CHEV}</button></div>`).join('')
+    :'<p class="empty">Nada reservado. Separe um dinheiro para algo e ele sai do que você pode gastar.</p>')+`<button class="addrow" data-add="res">${PLUS}Reservar dinheiro</button>`;
+}
+function openRes(id){
+  if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
+  const k=S.month,it=id?(S.docs[k]?.reserves||[]).find(x=>x.id===id):null;if(id&&!it)return;
+  SH={mode:'res',id:id||null,k};
+  const f=$('#sheet');
+  f.innerHTML=`<div class="grab"></div><div class="sh-top"><button type="button" class="link" data-close>Cancelar</button><h3>${it?'Editar reserva':'Nova reserva'}</h3><button class="link b" type="submit">Salvar</button></div>
+  <label class="amt"><span>R$</span><input name="amount" inputmode="decimal" placeholder="0,00" aria-label="Valor"></label>
+  <div class="fg">${field('r-name','Para quê','<input id="r-name" name="name" type="text" maxlength="60" placeholder="Ex.: Conta do dia 29" autocomplete="off">')}${field('r-date','Para o dia','<input id="r-date" name="date" type="date">')}</div>
+  <p class="err" id="ferr" aria-live="polite"></p>${it?`<button type="button" class="btn wbuy" data-rrel>Liberar o dinheiro</button>`:''}`;
+  const E=f.elements;E.amount.value=it?String(it.amount.toFixed(2)).replace('.',','):'';E.name.value=it?.name||'';E.date.value=it?.date||`${k}-${pad(Math.min(29,dimOf(k)))}`;
+  const fit=()=>{E.amount.style.width=Math.max(4,E.amount.value.length)+.6+'ch'};E.amount.addEventListener('input',fit);fit();
+  $('#scrim').hidden=false;lockBody();fitScrim();if(!it)setTimeout(()=>E.name.focus(),80);
+}
+function saveRes(){
+  const E=$('#sheet').elements,err=$('#ferr'),name=E.name.value.trim(),amount=num(E.amount.value),date=/^\d{4}-\d{2}-\d{2}$/.test(E.date.value)?E.date.value:'';
+  if(!(amount>0)){err.textContent='Digite um valor maior que zero.';E.amount.focus();return}
+  if(!name){err.textContent='Diga para que é a reserva.';E.name.focus();return}
+  const k=SH.k,d=S.docs[k]||ensure(k),old=SH.id?d.reserves.find(x=>x.id===SH.id):null,nk=date?date.slice(0,7):k;
+  const item={id:old?.id||uid(),name:name.slice(0,60),amount:r2(amount),date};
+  if(old)d.reserves.splice(d.reserves.indexOf(old),1);
+  const td=nk===k?d:(S.docs[nk]||ensure(nk));td.reserves.push(item);save(k);if(nk!==k)save(nk);closeSheet(true);render();
+}
+function relRes(){
+  const d=S.docs[SH?.k],i=d?d.reserves.findIndex(x=>x.id===SH.id):-1;if(i<0)return;const[it]=d.reserves.splice(i,1),k=SH.k;save(k);closeSheet(true);render();
+  toast('Dinheiro liberado',()=>{const dd=S.docs[k]||ensure(k);dd.reserves.push(it);save(k);render()})}
 function renderWish(c){
   const L=$('#wlist');if(!L)return;const on=S.loaded;$('#wHead').hidden=!on;L.hidden=!on;if(!on)return;
   const items=wishItems(),plan=wishPlan(),tot=items.reduce((a,i)=>a+i.price,0);
@@ -1057,7 +1094,7 @@ function fitScrim(){const sc=$('#scrim');if(!VV||sc.hidden)return;
 window.addEventListener('orientationchange',()=>setTimeout(fitScrim,300));window.addEventListener('pageshow',fitScrim);document.addEventListener('visibilitychange',fitScrim);document.addEventListener('focusout',()=>setTimeout(fitScrim,250));
 if(VV){VV.addEventListener('resize',fitScrim);VV.addEventListener('scroll',fitScrim)}
 function submitSheet(ev){
-  ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='wish'){saveWish();return}if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
+  ev.preventDefault();if(!SH||SH.mode==='bank')return;if(SH.mode==='wish'){saveWish();return}if(SH.mode==='res'){saveRes();return}if(SH.mode==='import'){if(IMP?.stage==='q')qSave();return}
   const E=ev.target.elements,err=$('#ferr'),amount=num(E.amount.value);
   if(!(amount>0)){err.textContent='Digite um valor maior que zero.';E.amount.focus();return}
   if(SH.mode==='expense'){
@@ -1174,8 +1211,11 @@ document.addEventListener('click',e=>{
   if(ds.tab){setTab(ds.tab);return}
   if(ds.add==='card'){openSheet('bill');if(SH){SH.card=true;const E=$('#sheet').elements;if(E.card)E.card.checked=true;if(E.name&&!E.name.value)E.name.placeholder='Ex.: Cartão XP'}return}
   if(ds.add==='wish'){openWish();return}
+  if(ds.add==='res'){openRes();return}
   if(ds.add){openSheet(ds.add);return}
   if(ds.edit==='wish'){openWish(ds.id);return}
+  if(ds.edit==='res'){openRes(ds.id);return}
+  if('rrel' in ds){relRes();return}
   if(ds.edit){openSheet(ds.edit,ds.id,ds.k);return}
   if('wbought' in ds){boughtWish();return}
   if('wdel' in ds){delWish();return}
