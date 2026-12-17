@@ -374,7 +374,7 @@ tr.on td{background:var(--gs)}td.neg{color:var(--r)}td.pos{color:var(--gt)}tfoot
 </main>
 
 <style>
-.tabs{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:1fr 1fr 56px 1fr 1fr;padding:4px max(3px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
+.tabs{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);padding:4px max(3px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
 .tabs button{border:0;background:none;display:grid;justify-items:center;align-content:start;gap:1px;font-size:12px;line-height:1.15;white-space:nowrap;font-weight:500;color:var(--mute);min-height:52px;padding:5px 0 2px}
 .tabs button[aria-current=page]{color:var(--gt)}@media(max-width:999px){body[data-tab=rotina] #prev,body[data-tab=rotina] #next{visibility:hidden}}.tabs svg{width:26px;height:26px}#rotina{display:none!important}
 .tabs .plus{align-self:center;justify-self:center;width:50px;height:50px;min-height:0;margin:0;padding:0;border-radius:50%;background:var(--btn);color:var(--btnt);box-shadow:0 6px 14px -6px rgba(26,127,55,.6);display:grid;place-items:center;place-content:center;gap:0}

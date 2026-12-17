@@ -246,7 +246,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='70';
+const APPV='71';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -622,7 +622,7 @@ function parseCSV(text){
   const lines=String(text).replace(/^[\uFEFF\u200B]/,'').replace(/\r\n?/g,'\n').split('\n');
   const isHead=l=>{const x=normS(l);return /data/.test(x)&&/valor/.test(x)};
   const hi=lines.findIndex(isHead);if(hi<0)return none('não achei a linha de cabeçalho com "Data" e "Valor"');
-  const hl=lines[hi],sep=[';','\t',','].map(c=>[c,hl.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const hl=lines[hi],pre=lines.slice(0,hi).map(l=>/^\s*saldo\s*[;,\t]\s*(-?[\d.]*\d,\d{2})\s*$/i.exec(l)).find(Boolean),bal=pre?num(pre[1]):NaN,sep=[';','\t',','].map(c=>[c,hl.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
   const head=csvSplit(hl,sep).map(h=>normS(h)),ix=re=>head.findIndex(h=>re.test(h));
   const iD=ix(/^data/),iH=ix(/hist|tipo/),iDe=ix(/descri|estabelec|lancamento$|detalhe/),iV=ix(/^valor/),iS=ix(/^saldo/);
   if(iD<0||iV<0)return none('o cabeçalho não tem as colunas Data e Valor ('+head.join(' | ').slice(0,80)+')');
@@ -635,7 +635,7 @@ function parseCSV(text){
     const hist=iH>=0?c[iH]||'':'',desc=(iDe>=0?c[iDe]:'')||hist;
     out.push({h:fnv([date,normS(hist),normS(desc),c[iV],iS>=0?c[iS]:''].join('|')),date,hist,name:niceName(desc.replace(/\s+/g,' ')),v})}
   if(!out.length)return none(rows?(badDate?`as datas não estão como dd/mm/aaaa (${badDate} linhas)`:badVal?`não entendi os valores (${badVal} linhas)`:'não há lançamentos com valor'):'o arquivo tem o cabeçalho mas nenhum lançamento');
-  return out.reverse();
+  const r=out.reverse();if(Number.isFinite(bal))r.bal=bal;return r;
 }
 const actLabel=a=>a.kind==='share'?`parte de ${a.desc||'alguém'}`:a.kind==='refund'?`estorno de ${a.desc||'gasto'}`:a.kind==='ignore'?'ignorar':a.kind==='bill'?`conta ${a.bill}`:a.kind==='income'?`renda ${a.income||'nova'}`:catOf(a.cat).n;
 // Já veio do banco (ou do CSV antigo)? Os lançamentos anotados à mão não têm esse vínculo.
@@ -705,6 +705,10 @@ function whenTxt(iso){const d=new Date(iso);if(!iso||isNaN(d))return'';const t=n
   return diff===0?`hoje, ${hm}`:diff===1?`ontem, ${hm}`:diff===-1?`amanhã, ${hm}`:`${d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})}, ${hm}`}
 const bankName=()=>{const a=(BANK?.accounts||[])[0];return a&&a.name?niceName(a.name):'Seu banco'};
 const bankBal=()=>(BANK?.accounts||[]).reduce((s,a)=>s+(+a.balance||0),0);
+// Saldo do extrato CSV importado: vale enquanto for mais novo que a última busca do Pluggy no banco
+let CSVBAL=null;try{const o=JSON.parse(localStorage.getItem('fin:csvBal')||'null');if(o&&Number.isFinite(o.v)&&Number.isFinite(o.at))CSVBAL=o}catch(e){}
+const csvNewer=()=>!!CSVBAL&&!(BANK?.item?.lastUpdatedAt&&Date.parse(BANK.item.lastUpdatedAt)>=CSVBAL.at);
+const curBal=()=>csvNewer()?CSVBAL.v:bankBal();
 const bankInv=()=>(BANK?.investments||[]).reduce((s,i)=>s+(+i.balance||0),0);
 function bankState(){
   const it=BANK?.item||{},st=it.status,cx=it.consentExpiresAt?Date.parse(it.consentExpiresAt):NaN,days=Number.isFinite(cx)?Math.ceil((cx-Date.now())/864e5):null;
@@ -720,7 +724,7 @@ function nextBankTxt(){const it=BANK?.item||{},n=it.nextAutoSyncAt?Date.parse(it
 // Confere o saldo do banco com o "disponível" do app (só no mês atual).
 function bankCheck(c){
   if(!BANK||!(BANK.accounts||[]).length||c.phase!=='now'||!S.docs[c.k])return null;
-  const bal=bankBal(),pInc=c.inc.filter(i=>!i.received).reduce((s,i)=>s+i.amount,0);
+  const bal=curBal(),pInc=c.inc.filter(i=>!i.received).reduce((s,i)=>s+i.amount,0);
   const pBill=c.bills.filter(b=>!b.outside).reduce((s,b)=>s+b.amount*(b.track?1-b.paidN/b.parts:1),0);
   const pShare=c.d.groups.reduce((s,g)=>s+g.shares.filter(x=>!x.bk&&x.got).reduce((a,x)=>a+x.v,0),0); // parte ainda não paga já está descontada do Disponível
   const man=c.ex.filter(e=>!linked(e)).reduce((s,e)=>s+paidOf(e),0)+c.bills.filter(b=>!b.outside&&b.track&&b.man>0).reduce((s,b)=>s+b.amount*b.man/b.parts,0);
@@ -735,7 +739,7 @@ function renderBankCard(c){
   if(!BANK){el.innerHTML=`<span class="bank-h"><span class="bico">${BANKI}</span><span class="t"><b>Open Finance</b><small>${BSYNC?'Buscando no banco…':'Toque para ver o saldo do banco'}</small></span>${CHEV}</span>`;return}
   const st=bankState(),it=BANK.item||{},ck=bankCheck(c),inv=bankInv();
   el.innerHTML=`<span class="bank-h"><span class="bico">${BANKI}</span><span class="t"><b>${esc(bankName())}<span class="ofb">Open Finance</span></b><small><i class="dot ${st.k}"></i>${st.k==='ok'&&st.t==='Conectado'?(it.lastUpdatedAt?'Banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):'Conectado'):esc(st.t)}</small></span>${CHEV}</span>
-  <span class="bank-b"><span><span>Saldo em conta</span><b>${money(bankBal())}</b></span>${inv>0?`<span><span>Caixinhas</span><b>${money(inv)}</b></span>`:''}</span>
+  <span class="bank-b"><span><span>Saldo em conta</span><b>${money(curBal())}</b></span>${inv>0?`<span><span>Caixinhas</span><b>${money(inv)}</b></span>`:''}</span>
   ${ck?`<span class="bank-c ${ck.ok?'ok':'warn'}">${ck.ok?CHECK+'Bate com o app':`Diferença de ${money(Math.abs(ck.diff))} com o app`}</span>`:''}`;
 }
 function renderBankSheet(){
@@ -744,14 +748,14 @@ function renderBankSheet(){
   if(!BANK){f.innerHTML=top+`<div class="card imp"><h2>${BSYNC?'Buscando no banco…':'Ainda não busquei no banco'}</h2><p class="mute">${BSYNC?'Isso leva alguns segundos.':'Toque em Atualizar.'}</p></div>`;return}
   const it=BANK.item||{},st=bankState(),tk=keyOf(new Date()),c=calc(tk),ck=bankCheck(c),inv=BANK.investments,cards=(BANK.cards||[]).filter(cd=>(+cd.limit||0)>0||Math.abs(+cd.balance||0)>.004);
   const seen=new Set(keys().flatMap(k=>S.docs[k].seen));
-  let h=top+`<div class="bsum"><span class="bico">${BANKI}</span><small>${esc(bankName())} · saldo em conta</small><b>${money(bankBal())}</b><span class="mute small"><i class="dot ${st.k}"></i>${esc(st.t)}${it.lastUpdatedAt?' · banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):''}</span></div>`;
+  let h=top+`<div class="bsum"><span class="bico">${BANKI}</span><small>${esc(bankName())} · saldo em conta${csvNewer()?' (do extrato CSV importado)':''}</small><b>${money(curBal())}</b><span class="mute small"><i class="dot ${st.k}"></i>${esc(st.t)}${it.lastUpdatedAt?' · banco atualizado '+esc(whenTxt(it.lastUpdatedAt)):''}</span></div>`;
   if(st.d)h+=`<p class="bnote ${st.k}">${esc(st.d)}</p>`;
   const rows=[];
   for(const a of BANK.accounts||[])rows.push([a.subtype==='SAVINGS_ACCOUNT'?'Poupança':'Conta corrente',money(+a.balance||0)]);
   for(const i of inv||[])rows.push([niceName(i.name||'Investimento'),money(+i.balance||0)]);
   for(const cd of cards){rows.push([`Cartão ${niceName(cd.name||'')}: fatura atual`,money(Math.abs(+cd.balance||0))]);if(cd.available!=null)rows.push(['Limite disponível',money(+cd.available)])}
   h+=`<p class="qlab">No banco agora</p><div class="fg">${rows.map(r=>`<div class="arow"><span>${esc(r[0])}</span><span>${r[1]}</span></div>`).join('')}${inv===null?'<div class="arow"><span>Caixinhas</span><span>o banco não compartilhou</span></div>':''}</div>`;
-  if(ck){const L=[['Saldo no banco',money(ck.bal)],['+ Rendas que ainda vão cair',money(ck.pInc)],['− Contas que faltam pagar',money(ck.pBill)]];
+  if(ck){const L=[[csvNewer()?'Saldo do extrato CSV':'Saldo no banco',money(ck.bal)],['+ Rendas que ainda vão cair',money(ck.pInc)],['− Contas que faltam pagar',money(ck.pBill)]];
     if(ck.inv>0)L.push(['− Investimento do mês',money(ck.inv)]);
     if(ck.man>.004)L.push(['− Anotados à mão, sem par no banco',money(ck.man)]);
     L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp)]);
@@ -946,7 +950,7 @@ function buildImport(all,source,all0){const orig=all;
   const fresh=all.filter(t=>!isDup(t));
   for(const t of all){const k=t.date.slice(0,7);months[k]=months[k]||{n:0,dup:0,on:false};isDup(t)?months[k].dup++:months[k].n++}
   for(const k in months)months[k].on=months[k].n>0&&(!!S.docs[k]||k===tk);
-  return{stage:'sum',source,all,fresh,months,from:all[0]?.date,to:all[all.length-1]?.date,dup:all.length-fresh.length,auto:0,done:0,skip:0,cut,old,raw:all0||orig};
+  return{stage:'sum',source,all,fresh,months,from:all[0]?.date,to:all[all.length-1]?.date,dup:all.length-fresh.length,auto:0,done:0,skip:0,cut,old,raw:all0||orig,bal:orig.bal};
 }
 async function handleFile(file){
   const err=$('#ferr');
@@ -979,6 +983,7 @@ async function importFromBank(){
 function impGo(){
   const sel=IMP.fresh.filter(t=>IMP.months[t.date.slice(0,7)].on),touched=new Set();IMP.queue=[];
   for(const t of refundLast(sel)){const r=autoRule(t);if(r){touched.add(applyTx(t,r));IMP.auto++}else IMP.queue.push(t)}
+  if(IMP.source==='csv'&&Number.isFinite(IMP.bal)){CSVBAL={v:IMP.bal,at:Date.now()};try{localStorage.setItem('fin:csvBal',JSON.stringify(CSVBAL))}catch(e){}}
   touched.forEach(k=>save(k));IMP.stage='q';IMP.i=0;IMP.sel=null;IMP.desc=null;IMP.rem=null;render();renderImport();
 }
 function qKeep(){const E=$('#sheet').elements;if(E.desc)IMP.desc=E.desc.value;if(E.remember)IMP.rem=E.remember.checked;const ty=E.qtype?.value;if(ty&&IMP.sel)IMP.sel.type=ty}
@@ -1136,7 +1141,7 @@ function loginMsg(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user
 async function signIn(){if(!FB)return;$('#lerr').textContent='';
   try{await FB.auth.signInWithPopup(PROVIDER())}
   catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request','auth/web-storage-unsupported'].includes(e.code)){try{await FB.auth.signInWithRedirect(PROVIDER())}catch(e2){$('#lerr').textContent=loginMsg(e2)}}else $('#lerr').textContent=loginMsg(e)}}
-async function signOut(){if(!FB)return;try{for(const k of Object.keys(localStorage))if(/^fin:(lastSync|bank|docs|ut|times|wishPlan)/.test(k))localStorage.removeItem(k)}catch(e){}BANK=null;PEND=[];
+async function signOut(){if(!FB)return;try{for(const k of Object.keys(localStorage))if(/^fin:(lastSync|bank|docs|ut|times|wishPlan|csvBal)/.test(k))localStorage.removeItem(k)}catch(e){}BANK=null;PEND=[];
   try{await FB.auth.signOut()}catch(e){}S.docs={};S.loaded=false;
   try{if(FB.fs.terminate){await FB.fs.terminate();await FB.fs.clearPersistence()}}catch(e){} // a cópia offline dos dados sai do aparelho
   location.reload()}
