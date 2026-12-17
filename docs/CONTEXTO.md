@@ -32,6 +32,7 @@ App pessoal de finanças do Marcelo (PWA, branco e verde, estilo Apple), usado p
 - Gastos do dia a dia, rendas, contas fixas (inclusive pagas em partes), "pago por fora", lista "Quero comprar".
 - **Importar CSV (v68):** o extrato do Inter falhava com "Não consegui ler" quando algum lançamento era reconhecido por regra (bug em `autoRuleFor`, que não existia). Agora o parser aceita separador `;`/`,`/tab, aspas, UTF-8/Latin-1/UTF-16, datas dd/mm/aaaa, dd-mm-aa e aaaa-mm-dd, e a mensagem de erro diz o que não bateu. Teste: `tests/csv.py` (dados fictícios).
 - **CSV só depois da última conferência (v69):** `lastChecked()` = data mais recente já importada (`seen`). O CSV só traz lançamentos depois dela; "Incluir todos" desfaz. A folha (`fitScrim`) só ajusta à área visível com o teclado aberto, para não ficar cortada no iPhone. Teste: `tests/csv_corte.py`.
+- **Aba Rotina retirada (v70):** botão da barra e tela escondidos; o código e o documento `fin/rotina` ficam guardados. `tests/rotina.py` saiu da bateria.
 - **Conta semanal (v67):** na conta fixa, "Repete toda semana em" + dia da semana + valor de cada vez (campo `wk:{dow,price}`). Vezes e total do mês saem da contagem do dia no mês (ex.: corte de cabelo toda quinta, R$ 40 × quintas). Recalcula sozinho na virada do mês.
 - Sobra do mês, quanto dá para gastar por semana e por dia, anel com o "ritmo ideal" (a etiqueta fica **sempre por fora do anel**).
 - Gráficos interativos: para onde vai a renda, categorias, acumulado × ritmo ideal, por dia, semanas, entradas × saídas por mês.
