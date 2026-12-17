@@ -26,6 +26,7 @@ async def main():
         await pg.click("#sheet button[type=submit]"); await pg.wait_for_timeout(300)
         print("depois:", await pg.inner_text("#hV"), "|", (await pg.inner_text("#tiles")).replace("\n"," ")); print("LISTA:", (await pg.inner_text("#reslist")).replace('\n',' | '))
         st=await pg.evaluate("firebase.__store"); print("doc:", st['users/u1/fin/2026-12']['reserves'])
+        await pg.click("[data-tab=graf]"); await pg.wait_for_timeout(400); print("graf:", (lambda t:t[t.find("Semanas"):][:700])((await pg.inner_text("#graf")).replace("\n"," "))); await pg.click("[data-tab=home]"); await pg.wait_for_timeout(300)
         await pg.click("#reslist [data-edit=res]"); await pg.wait_for_timeout(250)
         await pg.fill("input[name=amount]","300"); await pg.click("#sheet button[type=submit]"); await pg.wait_for_timeout(300)
         print("editado:", await pg.inner_text("#hV"))
