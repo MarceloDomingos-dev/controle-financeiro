@@ -8,8 +8,8 @@ Período ;01/12/2026 a 10/12/2026
 Saldo ;1.234,56
 
 Data Lançamento;Histórico;Descrição;Valor;Saldo
- 02/12/2026;Pix enviado;Loja   Exemplo   Ltda;-60,34;1.012,15
-03/12/2026;Pix recebido;Fulano de Tal;1.500,00;2.512,15
+ 02/12/2026;Pix enviado;Loja   Exemplo   Ltda;-47,20;2.345,67
+03/12/2026;Pix recebido;Fulano de Tal;1.300,00;3.645,67
 """
 VIRG='Data,Descrição,Valor\n"05/12/2026","Padaria, Esquina","-12,50"\n06/12/2026,Mercado Teste,"-1.234,56"\n'
 ISO='data;historico;valor\n2026-12-07;Compra teste;-9.90\n'
