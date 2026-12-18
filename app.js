@@ -177,7 +177,7 @@ function renderHome(c){
   const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
   if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
-  const v=money(c.phase==='past'?Math.abs(c.disp):c.disp),hv=$('#hV');hv.textContent=v;fitRing();
+  const v=money(c.phase==='past'?Math.abs(c.disp):c.avail),hv=$('#hV');hv.textContent=v;fitRing();
   $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
@@ -195,8 +195,8 @@ function renderHome(c){
     +row('Investimento','− '+money(c.inv),{sub:`${c.ip}% do salário`})
     +row('Sobra do mês',money(c.sobra),{t:1,sub:'antes dos gastos do dia a dia'})
     +row('Gastos do dia a dia','− '+money(c.gasto),{tab:'gastos',sub:c.prev>0?`${pct(c.gasto/c.prev)} da renda do mês`:''})
-    +(c.res>0?row('Dinheiro reservado',money(c.res),{sub:'já está no Disponível, separado para gastar no dia marcado',v:'mu'}):'')
-    +row(c.disp<0?'Passou do limite':'Disponível agora',money(c.disp),{t:1,v:c.disp<0?'neg':'pos',sub:'o que ainda pode gastar'})
+    +(c.res>0?row('Dinheiro reservado','− '+money(c.res),{sub:'continua no orçamento do mês, só não está disponível'}):'')
+    +row(c.avail<0?'Passou do limite':'Disponível agora',money(c.avail),{t:1,v:c.avail<0?'neg':'pos',sub:'o que ainda pode gastar'})
     +row('Pago por fora',money(c.fora),{sub:'só registro, não sai do salário',v:'mu'});
   const rec=sortEx(c.ex).slice(0,5);
   $('#recent').innerHTML=rec.length?rec.map(e=>exItem(e,true)).join(''):`<p class="empty">Nenhum gasto neste mês ainda.<br>Toque no + para anotar o primeiro.</p>`;
@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='79';
+const APPV='80';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
