@@ -84,14 +84,14 @@ function calc(k){
   const sm=a=>a.reduce((s,x)=>s+x.amount,0);
   const prev=sm(inc),rec=sm(inc.filter(i=>i.received)),sal=sm(inc.filter(i=>i.type==='salario'));
   const fix=sm(bills.filter(b=>!b.outside&&!b.card)),card=sm(bills.filter(b=>!b.outside&&b.card)),fora=sm(bills.filter(b=>b.outside));
-  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,owed=d.groups.reduce((t,g)=>t+owedG(g),0),gasto=sm(ex.filter(x=>!x.fx))+owed,res=sm(d.reserves),disp=sobra-gasto-res; // parte de alguém que ainda não pagou conta como gasto meu até o Pix chegar (ou eu marcar como recebida)
+  const ip=d.investPct,inv=sal*ip/100,sobra=prev-fix-card-inv,owed=d.groups.reduce((t,g)=>t+owedG(g),0),gasto=sm(ex.filter(x=>!x.fx))+owed,res=sm(d.reserves),disp=sobra-gasto,avail=disp-res; // reserva continua no orçamento do mês (Disponível); só não conta como livre para as semanas e dias // parte de alguém que ainda não pagou conta como gasto meu até o Pix chegar (ou eu marcar como recebida)
   const dim=dimOf(k),tk=keyOf(new Date()),phase=k<tk?'past':k>tk?'future':'now';
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
-  const lim=sobra-res,free=Math.max(lim,0),exp=free*day/dim,plannedWeek=free/dim*7;
-  const perWeek=phase==='now'?Math.max(disp,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
-  const perDay=phase==='now'?Math.max(disp,0)/left:phase==='future'?free/dim:gasto/dim;
-  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,lim,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
+  const lim=sobra-res,free=Math.max(lim,0),resDue=d.reserves.reduce((t,r)=>t+(r.date&&r.date.slice(0,7)===k&&+r.date.slice(8)<=day?r.amount:0),0),exp=free*day/dim+resDue,plannedWeek=free/dim*7;
+  const perWeek=phase==='now'?Math.max(avail,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
+  const perDay=phase==='now'?Math.max(avail,0)/left:phase==='future'?free/dim:gasto/dim;
+  return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,lim,avail,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
     incRec:inc.filter(i=>i.received).length,billPaid:bills.filter(b=>b.track&&b.paid).length,billN:bills.filter(b=>b.track).length};
 }
 function status(c){
@@ -172,17 +172,17 @@ function renderHome(c){
   renderBankCard(c);renderRes(c);renderWish(c);
   const pd=$('#pend');pd.hidden=!PEND.length;if(PEND.length)pd.textContent=`${PEND.length} ${PEND.length===1?'lançamento novo do banco espera':'lançamentos novos do banco esperam'} você classificar`;
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
-  const f=c.lim>0?Math.min(Math.max(c.gasto/c.lim,0),1):(c.prev>0?1:0),prg=$('#prg');
+  const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
   prg.setAttribute('stroke-dasharray',`${(f*C).toFixed(1)} ${C.toFixed(1)}`);prg.style.opacity=f>.003?1:0;
-  const mk=$('#mk'),showMk=c.phase==='now'&&c.lim>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
+  const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
   if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
   const v=money(c.phase==='past'?Math.abs(c.disp):c.disp),hv=$('#hV');hv.textContent=v;fitRing();
-  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.lim)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
+  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
     wt={l:`Esta semana · ${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}`,g,o:weekBudget(c,da)(w)}}
-  else wt={l:c.phase==='past'?'Gasto no mês':'Gasto até agora',g:c.gasto,o:Math.max(c.lim,0)};
+  else wt={l:c.phase==='past'?'Gasto no mês':'Gasto até agora',g:c.gasto,o:Math.max(c.sobra,0)};
   const r=wt.o>0?wt.g/wt.o:(wt.g>0?2:0);
   $('#tiles').innerHTML=`<div class="tile"><span>${c.phase==='past'?'Média por semana':'Por semana'}</span><b>${money(c.perWeek)}</b><small>${c.phase==='now'?(c.disp>0?`faltam ${c.left} dias`:'limite atingido'):c.phase==='future'?'planejado':`planejado: ${short(c.plannedWeek)}`}</small></div>
   <div class="tile"><span>${c.phase==='past'?'Média por dia':'Por dia'}</span><b>${money(c.perDay)}</b><small>${c.phase==='now'?`até o dia ${c.dim}`:c.phase==='future'?'planejado':`em ${c.dim} dias`}</small></div>
@@ -195,7 +195,7 @@ function renderHome(c){
     +row('Investimento','− '+money(c.inv),{sub:`${c.ip}% do salário`})
     +row('Sobra do mês',money(c.sobra),{t:1,sub:'antes dos gastos do dia a dia'})
     +row('Gastos do dia a dia','− '+money(c.gasto),{tab:'gastos',sub:c.prev>0?`${pct(c.gasto/c.prev)} da renda do mês`:''})
-    +(c.res>0?row('Dinheiro reservado','− '+money(c.res),{sub:'guardado para o que você separou'}):'')
+    +(c.res>0?row('Dinheiro reservado',money(c.res),{sub:'já está no Disponível, separado para gastar no dia marcado',v:'mu'}):'')
     +row(c.disp<0?'Passou do limite':'Disponível agora',money(c.disp),{t:1,v:c.disp<0?'neg':'pos',sub:'o que ainda pode gastar'})
     +row('Pago por fora',money(c.fora),{sub:'só registro, não sai do salário',v:'mu'});
   const rec=sortEx(c.ex).slice(0,5);
@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='78';
+const APPV='79';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -289,26 +289,26 @@ const roV=(l,v)=>`<span>${l}<b>${money(v)}</b></span>`;
 function drawCum(){
   const s=$('#cum'),box=$('#cumBox'),W=s.clientWidth,H=s.clientHeight,c=CUR;if(!W||!H||!c)return;
   const da=daily(c),upto=c.day,pl=54,pt=12,pb=26,cum=cumOf(c,da);
-  const top=Math.max(c.lim,cum[upto]||0,1),step=nice(top/3),ymax=Math.ceil(top*1.05/step)*step;
+  const top=Math.max(c.sobra,cum[upto]||0,1),step=nice(top/3),ymax=Math.ceil(top*1.05/step)*step;
   const x=i=>pl+(W-pl-10)*i/c.dim,y=v=>pt+(H-pt-pb)*(1-v/ymax);
   let h=axisY(W,H,pl,pt,pb,ymax,step);
   for(const t of xTicks(c.dim,W))h+=`<text class="ax" x="${x(t-.5).toFixed(1)}" y="${H-6}" text-anchor="middle">${t}</text>`;
-  if(c.lim>0)h+=`<line class="idl" x1="${x(0)}" y1="${y(0)}" x2="${x(c.dim)}" y2="${y(c.lim)}"/>`;
+  if(c.sobra>0)h+=`<line class="idl" x1="${x(0)}" y1="${y(0)}" x2="${x(c.dim)}" y2="${y(c.sobra)}"/>`;
   if(upto>0){const pts=[];for(let d=0;d<=upto;d++)pts.push(`${x(d).toFixed(1)},${y(cum[d]).toFixed(1)}`);
-    const hot=c.lim>0&&cum[upto]>c.lim*upto/c.dim*1.05?' style="stroke:#ff9f0a"':'';
+    const hot=c.sobra>0&&cum[upto]>c.sobra*upto/c.dim*1.05?' style="stroke:#ff9f0a"':'';
     h+=`<polygon class="ar" points="${x(0)},${y(0)} ${pts.join(' ')} ${x(upto).toFixed(1)},${y(0)}"/><polyline class="ln"${hot} points="${pts.join(' ')}"/>`;
     if(c.phase==='now')h+=`<line class="tm" x1="${x(upto)}" x2="${x(upto)}" y1="${pt}" y2="${H-pb}"/>`;
     h+=`<circle class="dt"${hot} r="4.5" cx="${x(upto).toFixed(1)}" cy="${y(cum[upto]).toFixed(1)}"/>`}
-  const sel=selOf('cum'),d=sel||Math.max(upto,c.phase==='future'?c.dim:1),ideal=Math.max(c.lim,0)*d/c.dim,fut=c.phase==='future'||(c.phase==='now'&&d>upto);
+  const sel=selOf('cum'),d=sel||Math.max(upto,c.phase==='future'?c.dim:1),ideal=Math.max(c.sobra,0)*d/c.dim,fut=c.phase==='future'||(c.phase==='now'&&d>upto);
   if(sel){h+=`<line class="sl" x1="${x(d).toFixed(1)}" x2="${x(d).toFixed(1)}" y1="${pt}" y2="${H-pb}"/>`;
-    if(c.lim>0)h+=`<circle class="sd" r="4" cx="${x(d).toFixed(1)}" cy="${y(ideal).toFixed(1)}"/>`;
-    if(!fut)h+=`<circle class="dt" r="5.5"${cum[d]>ideal*1.05&&c.lim>0?' style="stroke:#ff9f0a"':''} cx="${x(d).toFixed(1)}" cy="${y(cum[d]).toFixed(1)}"/>`}
+    if(c.sobra>0)h+=`<circle class="sd" r="4" cx="${x(d).toFixed(1)}" cy="${y(ideal).toFixed(1)}"/>`;
+    if(!fut)h+=`<circle class="dt" r="5.5"${cum[d]>ideal*1.05&&c.sobra>0?' style="stroke:#ff9f0a"':''} cx="${x(d).toFixed(1)}" cy="${y(cum[d]).toFixed(1)}"/>`}
   s.innerHTML=h;
   box._at=cx=>{const r=s.getBoundingClientRect();return Math.min(c.dim,Math.max(1,Math.round((cx-r.left-pl)/(W-pl-10)*c.dim)))};
   let ro=roHead(dayName(dStr(c,d)));
   if(fut)ro+=`<div class="rv">${roV('Planejado até aqui',ideal)}</div><div class="rs">Esse dia ainda não chegou</div>`;
-  else{const g=cum[d],df=g-ideal;ro+=`<div class="rv">${roV('Gastou até aqui',g)}${c.lim>0?roV('Ritmo ideal',ideal):''}</div>`;
-    if(c.lim>0)ro+=Math.abs(df)<.5?'<div class="rs ok">No ritmo</div>':df>0?`<div class="rs hi">${money(df)} acima do ritmo</div>`:`<div class="rs ok">${money(-df)} abaixo do ritmo</div>`}
+  else{const g=cum[d],df=g-ideal;ro+=`<div class="rv">${roV('Gastou até aqui',g)}${c.sobra>0?roV('Ritmo ideal',ideal):''}</div>`;
+    if(c.sobra>0)ro+=Math.abs(df)<.5?'<div class="rs ok">No ritmo</div>':df>0?`<div class="rs hi">${money(df)} acima do ritmo</div>`:`<div class="rs ok">${money(-df)} abaixo do ritmo</div>`}
   if(!sel)ro+='<div class="rn">Toque ou arraste no gráfico para ver cada dia</div>';
   $('#cumRo').innerHTML=ro;
 }
@@ -321,7 +321,7 @@ function drawDays(){
     if(da[d]>0){const yy=y(da[d]);h+=`<rect class="${da[d]>al[d]+.004?'bo':'bw'}${on}" x="${x0.toFixed(1)}" y="${yy.toFixed(1)}" width="${w.toFixed(1)}" height="${(H-pb-yy).toFixed(1)}" rx="${Math.min(3,w/2).toFixed(1)}"/>`}
     else if(!fut)h+=`<rect class="bf" x="${x0.toFixed(1)}" y="${(H-pb-3).toFixed(1)}" width="${w.toFixed(1)}" height="3" rx="1.5"/>`}
   for(const t of xTicks(c.dim,W))h+=`<text class="ax" x="${(pl+bw*(t-.5)).toFixed(1)}" y="${H-6}" text-anchor="middle">${t}</text>`;
-  if(c.lim>0){const pts=[];for(let d=1;d<=c.dim;d++){const yy=y(al[d]).toFixed(1);pts.push(`${(pl+bw*(d-1)).toFixed(1)},${yy}`,`${(pl+bw*d).toFixed(1)},${yy}`)}h+=`<polyline class="idl" points="${pts.join(' ')}"/>`}
+  if(c.sobra>0){const pts=[];for(let d=1;d<=c.dim;d++){const yy=y(al[d]).toFixed(1);pts.push(`${(pl+bw*(d-1)).toFixed(1)},${yy}`,`${(pl+bw*d).toFixed(1)},${yy}`)}h+=`<polyline class="idl" points="${pts.join(' ')}"/>`}
   if(c.phase==='now'){const xx=pl+bw*(c.day-.5);h+=`<line class="tm" x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${pt}" y2="${H-pb}"/>`}
   if(sel){const xx=pl+bw*(sel-.5);h=`<rect class="hl" x="${(pl+bw*(sel-1)).toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${(H-pt-pb).toFixed(1)}" rx="4"/>`+h+`<line class="sl" x1="${xx.toFixed(1)}" x2="${xx.toFixed(1)}" y1="${pt}" y2="${pt+6}"/>`}
   s.classList.toggle('hs-on',!!sel);s.innerHTML=h;
@@ -332,7 +332,7 @@ function drawDays(){
     else{ro+=`<div class="rv">${roV('Gastou',g)}${roV('Podia gastar',a)}</div>`+(g>a+.004?`<div class="rs hi">${money(g-a)} acima do limite do dia</div>`:g>0?`<div class="rs ok">Sobrou ${money(a-g)} do limite do dia</div>`:'<div class="rs ok">Nenhum gasto neste dia</div>');
       const its=sortEx(c.ex.filter(e=>e.date===dStr(c,sel)));if(its.length)ro+=`<div class="rn">${its.slice(0,4).map(e=>`<span data-ut>${esc(e.desc||catOf(e.cat).n)}</span>`).join(', ')}${its.length>4?` +${its.length-4}`:''}</div>`}}
   else if(c.phase==='now')ro=roHead('Hoje')+`<div class="rv">${roV('Gastou',da[c.day])}${roV('Podia gastar',al[c.day])}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
-  else if(c.phase==='past')ro=roHead('Média por dia')+`<div class="rv">${roV('Gastou',c.gasto/c.dim)}${roV('Podia gastar',Math.max(c.lim,0)/c.dim)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
+  else if(c.phase==='past')ro=roHead('Média por dia')+`<div class="rv">${roV('Gastou',c.gasto/c.dim)}${roV('Podia gastar',Math.max(c.sobra,0)/c.dim)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
   else ro=roHead('Planejado')+`<div class="rv">${roV('Podia gastar',c.perDay)}</div><div class="rn">Toque ou arraste no gráfico para ver cada dia</div>`;
   $('#dayRo').innerHTML=ro;
 }
@@ -340,7 +340,7 @@ function drawMons(){
   const s=$('#mons'),ax=$('#monsAx'),sc=$('#monSc'),box=$('#monBox'),W=sc.clientWidth,H=sc.clientHeight;if(!W||!H)return;
   const ks=keys().filter(k=>k<=S.month);
   if(!ks.length){ax.innerHTML='';s.setAttribute('width',W);s.innerHTML=`<text class="ax" x="${W/2-27}" y="${H/2}" text-anchor="middle">Os meses aparecem aqui conforme você usa</text>`;$('#monRo').innerHTML='';return}
-  const data=ks.map(k=>{const x=calc(k);return{k,x,g:x.gasto,p:Math.max(x.lim,0)}});
+  const data=ks.map(k=>{const x=calc(k);return{k,x,g:x.gasto,p:Math.max(x.sobra,0)}});
   const mx=Math.max(1,...data.map(d=>Math.max(d.g,d.p))),step=nice(mx/3),ymax=Math.ceil(mx*1.08/step)*step,pt=10,pb=26;
   const gw=Math.max(W/Math.min(ks.length,W<520?4:7),56),Wi=Math.max(W,gw*ks.length),y=v=>pt+(H-pt-pb)*(1-v/ymax);
   let h='',a='';for(let v=0;v<=ymax+1e-6;v+=step){const yy=(pt+(H-pt-pb)*(1-v/ymax)).toFixed(1);h+=`<line class="gl" x1="0" x2="${Wi}" y1="${yy}" y2="${yy}"/>`;a+=`<text class="ax" x="46" y="${(+yy+4).toFixed(1)}" text-anchor="end">${short(v)}</text>`}
@@ -740,7 +740,7 @@ function bankCheck(c){
   const pBill=c.bills.filter(b=>!b.outside).reduce((s,b)=>s+b.amount*(b.track?1-b.paidN/b.parts:1),0);
   const pShare=c.d.groups.reduce((s,g)=>s+g.shares.filter(x=>!x.bk&&x.got).reduce((a,x)=>a+x.v,0),0); // parte ainda não paga já está descontada do Disponível
   const man=c.ex.filter(e=>!linked(e)).reduce((s,e)=>s+paidOf(e),0)+c.bills.filter(b=>!b.outside&&b.track&&b.man>0).reduce((s,b)=>s+b.amount*b.man/b.parts,0);
-  const byBank=bal+pInc+pShare-pBill-c.inv-man,diff=byBank-(c.disp+c.res);
+  const byBank=bal+pInc+pShare-pBill-c.inv-man,diff=byBank-c.disp;
   return{bal,pInc:pInc+pShare,pBill,inv:c.inv,man,byBank,diff,ok:Math.abs(diff)<0.5};
 }
 const diffMsg=ck=>ck.diff<0
@@ -770,7 +770,7 @@ function renderBankSheet(){
   if(ck){const L=[[csvNewer()?'Saldo do extrato CSV':'Saldo no banco',money(ck.bal)],['+ Rendas que ainda vão cair',money(ck.pInc)],['− Contas que faltam pagar',money(ck.pBill)]];
     if(ck.inv>0)L.push(['− Investimento do mês',money(ck.inv)]);
     if(ck.man>.004)L.push(['− Anotados à mão, sem par no banco',money(ck.man)]);
-    L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp+c.res)]);
+    L.push(['= Sobra pelo banco',money(ck.byBank)],['Disponível no app',money(c.disp)]);
     h+=`<p class="qlab">Conferência com o app</p><div class="fg">${L.map((r,i)=>`<div class="arow${i>=L.length-2?' tot':''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div><p class="bnote ${ck.ok?'ok':'warn'}">${ck.ok?'Bate certinho: o que está no banco e o que está no app contam a mesma história.':esc(diffMsg(ck))}</p>`}
   const txs=(BANK.txs||[]).slice().reverse().filter(t=>t.date>=addMonth(tk,-1)+'-01').sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||'')).slice(0,60); // mais recentes primeiro, também dentro do dia
   if(txs.length){let last='';h+=`<p class="qlab">Extrato do banco</p><div class="fg">`;
@@ -854,14 +854,14 @@ function nextPlan(tk){
 function wishPlan(){
   const tk=keyOf(new Date()),c=calc(tk),items=wishItems(),out={};
   if(!S.docs[tk])return out;
-  const left=Math.max(1,c.left),perDay=Math.max(c.disp,0)/left,np=nextPlan(tk),save=Math.max(50,Math.round(np.free*.25/10)*10);
+  const left=Math.max(1,c.left),perDay=Math.max(c.avail,0)/left,np=nextPlan(tk),save=Math.max(50,Math.round(np.free*.25/10)*10);
   let usedNow=0,usedNext=0,planned=0;
   for(const it of items){
     const P=it.price;
     if(!(P>0)){out[it.id]={k:'mu',t:'Coloque o valor para eu sugerir quando comprar.'};continue}
-    const after=(c.disp-usedNow-P)/left;
-    if(c.disp>0&&after>=perDay*.75){usedNow+=P;out[it.id]={k:'ok',t:`Pode comprar agora: depois sobram ${money(after)} por dia até o dia ${c.dim}.`};continue}
-    if(c.disp>0&&after>=perDay*.45){usedNow+=P;out[it.id]={k:'warn',t:`Dá para comprar agora, mas aperta: sobram ${money(after)} por dia (hoje são ${money(perDay)}).`};continue}
+    const after=(c.avail-usedNow-P)/left;
+    if(c.avail>0&&after>=perDay*.75){usedNow+=P;out[it.id]={k:'ok',t:`Pode comprar agora: depois sobram ${money(after)} por dia até o dia ${c.dim}.`};continue}
+    if(c.avail>0&&after>=perDay*.45){usedNow+=P;out[it.id]={k:'warn',t:`Dá para comprar agora, mas aperta: sobram ${money(after)} por dia (hoje são ${money(perDay)}).`};continue}
     const nPer=np.free/np.dim,nAfter=(np.free-usedNext-P)/np.dim,mName=MES[ym(np.k)[1]-1].toLowerCase();
     if(np.free>0&&nAfter>=nPer*.7){usedNext+=P;out[it.id]={k:'plan',t:np.salDay?`Melhor esperar o salário: em ${mName}, a partir do dia ${np.salDay}, dá para comprar e ainda sobram ${money(nAfter)} por dia.`:`Melhor esperar ${mName}: dá para comprar e ainda sobram ${money(nAfter)} por dia.`};continue}
     if(np.free>0&&nAfter>=nPer*.45){usedNext+=P;out[it.id]={k:'warn',t:np.salDay?`Em ${mName}, depois do salário (dia ${np.salDay}), dá para comprar, mas aperta: sobram ${money(nAfter)} por dia.`:`Em ${mName} dá para comprar, mas aperta: sobram ${money(nAfter)} por dia.`};continue}
@@ -879,7 +879,7 @@ function renderRes(c){
   const items=c.d.reserves.slice().sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   $('#resSum').textContent=items.length?`${money(c.res)} guardados`:'';
   L.innerHTML=(items.length?items.map(r=>`<div class="it wi"><span class="ico wico">${SAFE}</span><span class="t"><b data-ut>${esc(r.name)}</b><small>${r.date?'Para o dia '+dmy(r.date):'Sem data'}</small></span><button type="button" class="wv" data-edit="res" data-id="${esc(r.id)}" aria-label="Editar reserva"><span class="a">${money(r.amount)}</span>${CHEV}</button></div>`).join('')
-    :'<p class="empty">Nada reservado. Separe um dinheiro para algo e ele sai do que você pode gastar.</p>')+`<button class="addrow" data-add="res">${PLUS}Reservar dinheiro</button>`;
+    :'<p class="empty">Nada reservado. Separe um dinheiro para gastar em um dia do mês: as outras semanas não contam com ele.</p>')+`<button class="addrow" data-add="res">${PLUS}Reservar dinheiro</button>`;
 }
 function openRes(id){
   if(!S.loaded){toast('Carregando seus dados…');return}if(S.ro){toast('Somente leitura.');return}
