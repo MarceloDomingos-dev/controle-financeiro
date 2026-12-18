@@ -459,7 +459,7 @@ module.exports = {
     ["Liberar o dinheiro", "Release the money", "Liberar el dinero"],
     ["Dinheiro liberado", "Money released", "Dinero liberado"],
     ["Dinheiro reservado", "Money set aside", "Dinero reservado"],
-    ["já está no Disponível, separado para gastar no dia marcado", "already in Available, set aside to spend on the chosen day", "ya está en Disponible, separado para gastar el día marcado"],
+    ["continua no orçamento do mês, só não está disponível", "still part of the month budget, just not available", "sigue en el presupuesto del mes, solo no está disponible"],
     ["Diga para que é a reserva.", "Say what the reserve is for.", "Di para qué es la reserva."],
     ["Nada reservado. Separe um dinheiro para gastar em um dia do mês: as outras semanas não contam com ele.", "Nothing set aside. Reserve money to spend on a day this month: the other weeks won't count on it.", "Nada reservado. Separa dinero para gastar un día del mes: las otras semanas no cuentan con él."],
     ["R$ 1.450,00 em 3 itens", "R$ 1.450,00 in 3 items", "R$ 1.450,00 en 3 artículos"],
