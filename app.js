@@ -178,7 +178,7 @@ function renderHome(c){
   if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
   const v=money(c.phase==='past'?Math.abs(c.disp):c.avail),hv=$('#hV');hv.textContent=v;fitRing();
-  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.sobra)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
+  $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.prev)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
   const[,m]=ym(S.month),da=daily(c);let wt;
   if(c.phase==='now'){const w=weeksOf(S.month).find(w=>c.day>=w.a&&c.day<=w.b);let g=0;for(let d=w.a;d<=w.b;d++)g+=da[d];
     wt={l:`Esta semana · ${w.a===w.b?w.a:w.a+'–'+w.b} ${MS[m-1]}`,g,o:weekBudget(c,da)(w)}}
@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='80';
+const APPV='81';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
