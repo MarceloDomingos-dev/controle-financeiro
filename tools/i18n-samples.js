@@ -31,6 +31,7 @@ module.exports = {
     ["^É este: (.+)$", "It's this one: $1", "Es este: $1"],
     ["^Cartão (.*): fatura atual$", "$1 card: current bill", "Tarjeta $1: factura actual"],
     ["^Copiado: (.+)$", "Copied: $1", "Copiado: $1"],
+    ["^Já existe um gasto igual do banco: (.+)\\. Salvei mesmo assim\\.$", "A matching bank expense already exists: $1. Saved anyway.", "Ya existe un gasto igual del banco: $1. Lo guardé igualmente."],
     ["^Gasto salvo em (.+)$", "Expense saved to $1", "Gasto guardado en $1"],
     ["^Gráficos de (.+)$", "Charts for $1", "Gráficos de $1"],
     ["^Copiar de (.+)$", "Copy from $1", "Copiar de $1"],
