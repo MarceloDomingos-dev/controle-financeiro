@@ -50,7 +50,7 @@ function norm(d,k){
       return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:wk&&k?r2(wk.price*parts):+b.amount||0,...(wk?{wk}:{}),day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0)),card:b.card==null?/cart[aã]o|fatura/i.test(String(b.name||'')):!!b.card}}),
     reserves:A(d.reserves).map((r,n)=>({id:String(r.id||'r'+n),name:String(r.name||'Reserva').slice(0,60),amount:Math.max(0,r2(+r.amount||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:''})).filter(r=>r.amount>0),
     seen:Array.isArray(d.seen)?d.seen.filter(x=>typeof x==='string').slice(-4000):[],
-    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:catFix(e.cat,e.desc),amount:+e.amount||0,t:+e.t||0,...(e.fx?{fx:1}:{}),...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{}),...(/^\d{2}:\d{2}$/.test(e.time)?{time:e.time}:{}),...normSplit(e)})),
+    expenses:A(d.expenses).map((e,n)=>({id:String(e.id||'e'+n),date:/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:'',desc:String(e.desc||''),cat:catFix(e.cat,e.desc),amount:+e.amount||0,t:+e.t||0,...(e.fx?{fx:1}:{}),...(typeof e.bk==='string'&&e.bk?{bk:e.bk}:{}),...(typeof e.bn==='string'&&e.bn?{bn:e.bn.slice(0,80)}:{}),...(/^\d{2}:\d{2}$/.test(e.time)?{time:e.time}:{}),...normSplit(e)})),
     groups:A(d.groups).map((g,n)=>({id:String(g.id||'g'+n),name:String(g.name||'').slice(0,60),shares:normShares(g.shares)}))});
 }
 // Divisão: um grupo junta um ou mais gastos (ex.: churrasco = mercado + açougue + sorveteria) e guarda as partes dos outros.
@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='81';
+const APPV='82';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -652,22 +652,30 @@ const actLabel=a=>a.kind==='share'?`parte de ${a.desc||'alguém'}`:a.kind==='ref
 const linked=x=>!!x.bk||String(x.id).startsWith('inter-');
 const csvBk=x=>/^p[0-9a-z]{1,8}$/.test(x.bk||''); // vínculo curto vem do extrato CSV; o do Pluggy é um código longo
 const partsFor=(b,t)=>b.parts>1&&b.amount>0?Math.max(1,Math.round(Math.abs(t.v)/(b.amount/b.parts))):1; // um Pix de R$ 80 numa conta de R$ 40 por parte paga duas partes
+// Nome original do banco (como o Pluggy mandou) fica em `bn`, separado do nome que eu escolho em `desc`: o nome de exibição pode mudar à vontade e o casamento continua pelo id do banco (`bk`).
+const bindTx=(e,t)=>{e.bk=t.h;if(t.name)e.bn=String(t.name).slice(0,80);if(t.time)e.time=t.time};
+const GENW=new Set(['pix','compra','debito','credito','pagamento','transferencia','enviado','recebido','para','de','da','do','no','na','em','ltda','sa','me','eireli','cartao','app']);
+const wordsOf=x=>normS(x).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!GENW.has(w));
+// 1 quando o nome digitado (ou o nome do banco já guardado) divide uma palavra com o lançamento do banco, ex.: "Uber a caminho" × "Uber *Trip"
+function descSim(e,t){const a=new Set(wordsOf([e.desc,e.bn].join(' '))),b=wordsOf([t.name,t.fn,t.merchant].join(' '));return b.some(w=>a.has(w))?1:0}
 const dDiff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
 // Gastos anotados à mão que podem ser este lançamento do banco: mesmo valor, data até 2 dias antes ou 3 depois.
 function manualMatches(t,cat){
   if(t.v>=0)return[];const amt=Math.abs(t.v),k=t.date.slice(0,7),out=[];
   for(const mk of [k,addMonth(k,-1)]){const d=S.docs[mk];if(!d)continue;
     for(const e of d.expenses){if((linked(e)&&!csvBk(e))||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(cat&&e.cat!==cat)continue;out.push({k:mk,e,dd})}} // gasto ligado só pelo CSV também vira par do lançamento do Pluggy (evita contar duas vezes)
-  return out.sort((a,b)=>Math.abs(a.dd)-Math.abs(b.dd));
+  return out.sort((a,b)=>descSim(b.e,t)-descSim(a.e,t)||Math.abs(a.dd)-Math.abs(b.dd));
 }
 function fillTimes(txs){const tm={};for(const t of txs)if(t.time)tm[t.h]=t.time;const ch=new Set();
   for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const e of d.expenses)if(e.bk&&tm[e.bk]&&e.time!==tm[e.bk]){e.time=tm[e.bk];ch.add(k)}}for(const k of ch)save(k);return ch.size}
 // Gasto anotado à mão que ficou sem par: liga ao lançamento do banco de mesmo valor e data próxima que ninguém usou (traz o horário)
 function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const x of [...d.expenses,...d.incomes])if(x.bk)used.add(x.bk);for(const e of d.expenses)for(const h of e.xbk||[])used.add(h);for(const g of d.groups)for(const p of g.shares)if(p.bk)used.add(p.bk)}
-  const ch=new Set(),done=new Set();for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
-    const amt=Math.abs(t.v),k0=t.date.slice(0,7);let m=null; // vale também para os que vieram do extrato do Inter (id inter-…), que não tinham vínculo
-    for(const mk of [k0,addMonth(k0,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(e.bk||Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;if(!m||Math.abs(dd)<Math.abs(m.dd))m={k:mk,e,dd}}}
-    if(!m)continue;m.e.bk=t.h;if(t.time)m.e.time=t.time;used.add(t.h);ch.add(m.k);
+  const ch=new Set(),done=new Set(),seen0=new Set(keys().flatMap(k=>S.docs[k].seen));for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
+    const amt=Math.abs(t.v),k0=t.date.slice(0,7),fp0=fpOf(t),already=seen0.has(fp0);let m=null; // vale também para os que vieram do extrato do Inter (id inter-…), que não tinham vínculo
+    for(const mk of [k0,addMonth(k0,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;
+      if(e.bk){if(!(csvBk(e)&&already&&dd===0))continue} // gasto ligado só pelo CSV passa para o id do Pluggy se for o mesmo lançamento (mesma data e já visto)
+      const c={k:mk,e,dd,sim:descSim(e,t),lk:e.bk?1:0};if(!m||c.lk<m.lk||(c.lk===m.lk&&(c.sim>m.sim||(c.sim===m.sim&&Math.abs(dd)<Math.abs(m.dd)))))m=c}}
+    if(!m)continue;bindTx(m.e,t);used.add(t.h);ch.add(m.k);
     const tk=t.date.slice(0,7),td=ensure(tk),fp=fpOf(t);if(!td.seen.includes(t.h))td.seen.push(t.h);if(!td.seen.includes(fp))td.seen.push(fp);ch.add(tk);done.add(t.h)} // já resolvido: sai da fila
   for(const k of ch)save(k);if(done.size)PEND=PEND.filter(x=>!done.has(x.h));return ch.size}
 // Pagamento de conta fixa feito pelo banco: aparece em Gastos só como registro (fx), sem contar de novo (o valor já saiu pela conta fixa).
@@ -681,11 +689,11 @@ function backfillFx(){if(!BANK||S.ro||!S.loaded)return 0;const ch=new Set(),have
   for(const k of ch)save(k);return ch.size}
 function applyTx(t,a){
   const k=t.date.slice(0,7),d=ensure(k),amt=Math.abs(t.v),day=+t.date.slice(8),fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);
-  if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){e.bk=t.h;if(t.time)e.time=t.time;if(a.k!==k)save(a.k)}}
+  if(a.kind==='link'){const e=S.docs[a.k]?.expenses.find(x=>x.id===a.id);if(e){bindTx(e,t);if(a.k!==k)save(a.k)}}
   else if(a.kind==='refund'){const dd=S.docs[a.k],e=dd?.expenses.find(x=>x.id===a.id);if(e){if(paidOf(e)<=amt+.004)dd.expenses=dd.expenses.filter(x=>x!==e);else if(e.grp)e.total=r2(e.total-amt);else e.amount=r2(e.amount-amt);regroup(dd);if(a.k!==k)save(a.k)}}
   else if(a.kind==='expense'){const m=manualMatches(t).sort((x,y)=>(x.e.cat===a.cat?0:1)-(y.e.cat===a.cat?0:1)||Math.abs(x.dd)-Math.abs(y.dd))[0]; // mesmo valor e data próxima, qualquer categoria
-    if(m){m.e.bk=t.h;if(t.time)m.e.time=t.time;if(m.k!==k)save(m.k)}
-    else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.fn||cleanBankName(t.name)).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h,...(t.time?{time:t.time}:{})})}
+    if(m){bindTx(m.e,t);if(m.k!==k)save(m.k)}
+    else d.expenses.push({id:'x'+t.h,date:t.date,desc:(a.desc||t.fn||cleanBankName(t.name)).slice(0,80),cat:CAT[a.cat]?a.cat:'outros',amount:amt,t:Date.now(),bk:t.h,...(t.name?{bn:String(t.name).slice(0,80)}:{}),...(t.time?{time:t.time}:{})})}
   else if(a.kind==='bill'){const b=d.bills.find(x=>normS(x.name)===normS(a.bill));
     if(b){let n=partsFor(b,t);const u=Math.min(b.man||0,n);b.man=(b.man||0)-u;n-=u;if(n>0){b.paidN=Math.min(b.parts,b.paidN+n);b.paid=b.paidN>=b.parts}}
     else d.bills.push({id:uid(),name:a.bill,amount:amt,day,bd:false,outside:false,track:true,parts:1,paidN:1,paid:true,man:0});
@@ -1112,14 +1120,17 @@ function submitSheet(ev){
       const dk=S.docs[tk]||EMPTY;gx=[...(SH.gx||[])].filter(id2=>dk.expenses.some(x=>x.id===id2));
       const tot=amount+dk.expenses.filter(x=>gx.includes(x.id)).reduce((a2,x)=>a2+(x.total||x.amount),0);
       if(split.reduce((a2,x)=>a2+x.v,0)>tot+.004){err.textContent='As partes dos outros passam do total.';return}}
-    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now(),...(old?.fx?{fx:1}:{}),...(old?.bk?{bk:old.bk}:{}),...(old?.xbk?{xbk:old.xbk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
+    const item={id:SH.id||uid(),date,desc:E.desc.value.trim().slice(0,80),cat:CAT[E.cat.value]?E.cat.value:'outros',amount,t:old?.t||Date.now(),...(old?.fx?{fx:1}:{}),...(old?.bk?{bk:old.bk}:{}),...(old?.bn?{bn:old.bn}:{}),...(old?.xbk?{xbk:old.xbk}:{}),...(old?.time&&old.date===date?{time:old.time}:!old&&date===todayStr()?{time:new Date().toTimeString().slice(0,5)}:{})};
     if(old&&tk!==SH.k){const a2=dOld.expenses;a2.splice(a2.indexOf(old),1);regroup(dOld);save(SH.k)}
     const d=ensure(tk);
     if(split.length){let g=gOld&&tk===SH.k?gOld:null;if(!g){g={id:uid(),name:'',shares:[]};d.groups.push(g)}
       g.name=(E.gname.value.trim()||item.desc||'Gasto dividido').slice(0,60);g.shares=split;item.grp=g.id;item.total=amount;
       for(const e of d.expenses){if(e.id===item.id)continue;const want=gx.includes(e.id);if(want&&e.grp!==g.id){e.grp=g.id;if(!(e.total>0))e.total=e.amount}else if(!want&&e.grp===g.id)delete e.grp}}
     const i=d.expenses.findIndex(x=>x.id===item.id);if(i>=0)d.expenses[i]=item;else d.expenses.push(item);regroup(d);save(tk);
-    if(tk!==S.month)toast(`Gasto salvo em ${label(tk)}`);
+    let dupe=null;if(!old&&!item.grp){dupe=Object.values(S.docs).filter(x=>x&&x.expenses).flatMap(x=>x.expenses).find(x=>x.bk&&x.id!==item.id&&Math.abs(paidOf(x)-amount)<.004&&x.date&&Math.abs(dDiff(x.date,date))<=1&&descSim(item,{name:x.bn||x.desc,fn:x.desc})>0)||null;
+      if(!dupe&&BANK?.txs)try{linkManual(BANK.txs)}catch(e){}} // o banco já mostrou este gasto: junta na hora e traz o horário
+    if(dupe)toast(`Já existe um gasto igual do banco: ${dupe.desc}. Salvei mesmo assim.`,()=>{const dd=S.docs[tk];if(!dd)return;dd.expenses=dd.expenses.filter(x=>x.id!==item.id);regroup(dd);save(tk);render()},'Desfazer','warn');
+    else if(tk!==S.month)toast(`Gasto salvo em ${label(tk)}`);
   }else{
     const name=E.name.value.trim().slice(0,60);if(!name){err.textContent='Dê um nome.';E.name.focus();return}
     const day=Math.round(+E.day.value);const dd=day>=1&&day<=31?day:null,bd=!!dd&&E.bd.checked;

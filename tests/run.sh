@@ -13,7 +13,7 @@ python3 -m playwright install chromium >/dev/null 2>&1 || true
 cd "$T"
 if [ "$1" = todos ]; then
   for f in sec/xss.py sec/sri.py sec/eff.py sec/relink.py; do echo "== $f"; python3 "$f"; done
-  for f in split2.py toast.py fixa.py semanal.py csv.py csv_corte.py csv_saldo.py semanas_ajuste.py reserva.py duplicados.py; do echo "== $f"; python3 sec/run.py "$f"; done
+  for f in split2.py toast.py fixa.py semanal.py csv.py csv_corte.py csv_saldo.py semanas_ajuste.py reserva.py duplicados.py duplicados2.py; do echo "== $f"; python3 sec/run.py "$f"; done
 else
   case "$1" in sec/*) python3 "$@";; *) python3 sec/run.py "$@";; esac
 fi
