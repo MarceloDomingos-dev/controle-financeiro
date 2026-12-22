@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='82';
+const APPV='83';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -670,7 +670,12 @@ function fillTimes(txs){const tm={};for(const t of txs)if(t.time)tm[t.h]=t.time;
   for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const e of d.expenses)if(e.bk&&tm[e.bk]&&e.time!==tm[e.bk]){e.time=tm[e.bk];ch.add(k)}}for(const k of ch)save(k);return ch.size}
 // Gasto anotado à mão que ficou sem par: liga ao lançamento do banco de mesmo valor e data próxima que ninguém usou (traz o horário)
 function linkManual(txs){const used=new Set();for(const k in S.docs){const d=S.docs[k];if(!d||!/^\d{4}-\d{2}$/.test(k))continue;for(const x of [...d.expenses,...d.incomes])if(x.bk)used.add(x.bk);for(const e of d.expenses)for(const h of e.xbk||[])used.add(h);for(const g of d.groups)for(const p of g.shares)if(p.bk)used.add(p.bk)}
-  const ch=new Set(),done=new Set(),seen0=new Set(keys().flatMap(k=>S.docs[k].seen));for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
+  const ch=new Set(),done=new Set(),seen0=new Set(keys().flatMap(k=>S.docs[k].seen));
+  for(const t of txs){if(t.v<=0||used.has(t.h)||seen0.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='income')continue; // Pix recebido: renda anotada à mão com o mesmo valor, no mesmo mês e até 3 dias de diferença
+    const k0=t.date.slice(0,7),d=S.docs[k0];if(!d)continue;const td0=+t.date.slice(8),c=d.incomes.filter(i=>!i.bk&&Math.abs(i.amount-t.v)<.004&&(!i.day||Math.abs(i.day-td0)<=3));
+    if(!c.length)continue;const sc=i=>descSim({desc:i.name},t)*10-Math.abs((i.day||td0)-td0);c.sort((a,b)=>sc(b)-sc(a));if(c.length>1&&sc(c[0])===sc(c[1]))continue;
+    const i=c[0];i.bk=t.h;i.received=true;used.add(t.h);const fp=fpOf(t);if(!d.seen.includes(t.h))d.seen.push(t.h);if(!d.seen.includes(fp))d.seen.push(fp);ch.add(k0);done.add(t.h)}
+  for(const t of txs){if(t.v>=0||used.has(t.h))continue;const r=autoRule(t);if(r&&r.kind!=='expense')continue;
     const amt=Math.abs(t.v),k0=t.date.slice(0,7),fp0=fpOf(t),already=seen0.has(fp0);let m=null; // vale também para os que vieram do extrato do Inter (id inter-…), que não tinham vínculo
     for(const mk of [k0,addMonth(k0,-1)]){const d=S.docs[mk];if(!d)continue;for(const e of d.expenses){if(Math.abs(paidOf(e)-amt)>.004||!e.date)continue;const dd=dDiff(t.date,e.date);if(dd<-2||dd>3)continue;
       if(e.bk){if(!(csvBk(e)&&already&&dd===0))continue} // gasto ligado só pelo CSV passa para o id do Pluggy se for o mesmo lançamento (mesma data e já visto)
@@ -825,7 +830,8 @@ function relinkShares(){
     if(c.length!==1)continue;o.p.bk=c[0].h;used.add(c[0].h);ch.add(o.k)}
   for(const k of ch)save(k);return ch.size}
 function reconcileMan(){
-  if(relinkShares()|backfillFx())render();
+  let lm=0;try{if(BANK&&!S.ro)lm=linkManual(BANK.txs||[])}catch(e){} // o extrato guardado também liga o que foi anotado à mão, sem esperar nova busca
+  if(relinkShares()|backfillFx()|lm)render();
   const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK)return;let ch=false;
   for(const b of d.bills){if(!(b.man>0))continue;const m=Math.max(0,Math.min(b.man,b.paidN-bankPaidCount(tk,b)));if(m!==b.man){b.man=m;ch=true}}
   if(ch){save(tk);render()}
