@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='88';
+const APPV='89';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -830,7 +830,7 @@ function relinkShares(){
     if(c.length!==1)continue;o.p.bk=c[0].h;used.add(c[0].h);ch.add(o.k)}
   for(const k of ch)save(k);return ch.size}
 function reconcileMan(){
-  let lm=0;try{if(BANK&&!S.ro)lm=linkManual(BANK.txs||[])}catch(e){} // o extrato guardado também liga o que foi anotado à mão, sem esperar nova busca
+  let lm=0;try{if(BANK&&!S.ro)lm=linkManual(BANK.txs||[])+fillTimes(BANK.txs||[])}catch(e){} // o extrato guardado também liga o que foi anotado à mão, sem esperar nova busca
   if(relinkShares()|backfillFx()|lm)render();
   const tk=keyOf(new Date()),d=S.docs[tk];if(!d||S.ro||!BANK)return;let ch=false;
   for(const b of d.bills){if(!(b.man>0))continue;const m=Math.max(0,Math.min(b.man,b.paidN-bankPaidCount(tk,b)));if(m!==b.man){b.man=m;ch=true}}
