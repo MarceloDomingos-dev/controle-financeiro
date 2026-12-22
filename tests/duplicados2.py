@@ -3,12 +3,12 @@ exec(open('of2.py').read().replace('8766','8797').split("async def main():")[0])
 import json as J, datetime
 # Gasto digitado à mão é ligado ao lançamento do banco (id, hora e nome original), sem criar gasto novo. Dados fictícios.
 D0={"v":1,"investPct":0,"incomes":[{"id":"i1","name":"Pix da Maria","type":"extra","amount":30,"day":17,"received":True},
- {"id":"i2","name":"Almoço teste","type":"extra","amount":12.5,"day":17,"received":True,"bk":"pcsv02"}],"bills":[],
+ {"id":"i2","name":"Almoço teste","type":"extra","amount":12.5,"day":17,"received":True,"bk":"1f5xcha"}],"bills":[],
  "expenses":[{"id":"m1","amount":25.9,"cat":"transp","date":"2026-12-17","desc":"Uber a caminho","t":1},
              {"id":"m2","amount":30,"cat":"outros","date":"2026-12-17","desc":"Padaria","t":1},
              {"id":"m3","amount":30,"cat":"transp","date":"2026-12-16","desc":"Uber volta","t":1},
              {"id":"m4","amount":5,"cat":"outros","date":"2026-12-17","desc":"Pix Paulo","t":1},
-             {"id":"m5","amount":7.77,"cat":"outros","date":"2026-12-17","desc":"Bala teste","t":1,"bk":"pcsv01"}],"seen":["px0","pcsv01","pcsv02","f:2026-12-17|777|o|pix","f:2026-12-17|1250|i|pix"]}
+             {"id":"m5","amount":7.77,"cat":"outros","date":"2026-12-17","desc":"Bala teste","t":1,"bk":"1v1ch5l"}],"seen":["px0","1v1ch5l","1f5xcha","f:2026-12-17|777|o|pix","f:2026-12-17|1250|i|pix"]}
 R0={"v":1,"list":[]}
 TXB={"item":{"status":"UPDATED","lastUpdatedAt":"2026-12-17T22:37:58.746Z"},"accounts":[{"name":"BANCO INTER","subtype":"CHECKING_ACCOUNT","balance":900}],"cards":[],"investments":[],
  "transactions":[{"h":"px0","date":"2026-12-03","time":"10:00","v":-40,"hist":"Debito","name":"Loja Antiga"},
