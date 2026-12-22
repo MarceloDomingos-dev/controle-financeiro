@@ -21,7 +21,7 @@ async def main():
         await pg.click(".tabs [data-tab=mes]"); await pg.wait_for_timeout(400); await pg.evaluate("window.scrollTo(0,900)"); await pg.wait_for_timeout(300); await pg.screenshot(path=f"{P}_mes.png")
         await pg.click(".tabs [data-tab=home]"); await pg.wait_for_timeout(300)
         await pg.click("#bank"); await pg.wait_for_timeout(800); await pg.screenshot(path=f"{P}_bank.png")
-        await pg.click("[data-close]"); await pg.click("#fab"); await pg.wait_for_timeout(300); await pg.screenshot(path=f"{P}_form.png")
+        await pg.click("[data-close]"); await pg.evaluate("document.getElementById('fab').click()"); await pg.wait_for_timeout(300); await pg.screenshot(path=f"{P}_form.png")
         await pg.click("[data-close]"); await pg.click(".tabs [data-tab=graf]"); await pg.wait_for_timeout(500); await pg.screenshot(path=f"{P}_graf.png")
         print("ERRS",errs); await b.close()
 asyncio.run(main()); srv.shutdown()

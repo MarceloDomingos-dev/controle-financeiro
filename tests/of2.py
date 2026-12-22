@@ -48,7 +48,7 @@ async def main():
         await pg.wait_for_timeout(1500)
         print("worker calls after login:", calls[0], "| status:", await pg.get_attribute("#sync","data-s"), await pg.get_attribute("#sync","title"))
         # Você anota à mão: lanche R$25 hoje e marca mais um corte de barbearia
-        await pg.click("#fab"); await pg.wait_for_timeout(200)
+        await pg.evaluate("document.getElementById('fab').click()"); await pg.wait_for_timeout(200)
         await pg.fill("input[name=amount]", "25"); await pg.fill("#f-desc","Lanche"); await pg.click("label.cat:has(input[value=alim])")
         await pg.click("button[type=submit]"); await pg.wait_for_timeout(300)
         await pg.click(".tabs [data-tab=mes]"); await pg.wait_for_timeout(200)
