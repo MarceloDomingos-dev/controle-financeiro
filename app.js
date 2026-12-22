@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='87';
+const APPV='88';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -650,7 +650,7 @@ function parseCSV(text){
 const actLabel=a=>a.kind==='share'?`parte de ${a.desc||'alguém'}`:a.kind==='refund'?`estorno de ${a.desc||'gasto'}`:a.kind==='ignore'?'ignorar':a.kind==='bill'?`conta ${a.bill}`:a.kind==='income'?`renda ${a.income||'nova'}`:catOf(a.cat).n;
 // Já veio do banco (ou do CSV antigo)? Os lançamentos anotados à mão não têm esse vínculo.
 const linked=x=>!!x.bk||String(x.id).startsWith('inter-');
-const csvBk=x=>/^p[0-9a-z]{1,8}$/.test(x.bk||''); // vínculo curto vem do extrato CSV; o do Pluggy é um código longo
+const csvBk=x=>/^[0-9a-z]{1,12}$/.test(x.bk||''); // vínculo curto (sem hífen) vem do extrato CSV, com ou sem o p na frente; o do Pluggy é p + código longo com hífens
 const partsFor=(b,t)=>b.parts>1&&b.amount>0?Math.max(1,Math.round(Math.abs(t.v)/(b.amount/b.parts))):1; // um Pix de R$ 80 numa conta de R$ 40 por parte paga duas partes
 // Nome original do banco (como o Pluggy mandou) fica em `bn`, separado do nome que eu escolho em `desc`: o nome de exibição pode mudar à vontade e o casamento continua pelo id do banco (`bk`).
 const bindTx=(e,t)=>{e.bk=t.h;if(t.name)e.bn=String(t.name).slice(0,80);if(t.time)e.time=t.time};
