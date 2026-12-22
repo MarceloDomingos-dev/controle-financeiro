@@ -45,7 +45,7 @@ let DB=null,loadT=0,CUR=null;
 function norm(d,k){
   d=d&&typeof d==='object'?d:{};const A=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'):[];
   return regroup({v:1,investPct:Number.isFinite(+d.investPct)?Math.max(0,Math.min(100,+d.investPct)):30,
-    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,day:+i.day||null,bd:!!i.bd,received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{}),...((i.carry==null?i.type==='extra'&&/^saldo que veio de/i.test(String(i.name||'')):i.carry)?{carry:true}:{})})),
+    incomes:A(d.incomes).map((i,n)=>({id:String(i.id||'i'+n),name:String(i.name||'Renda'),type:TYPES[i.type]?i.type:'outro',amount:+i.amount||0,...(i.type==='salario'&&!+i.day?{day:5,bd:true}:{day:+i.day||null,bd:!!i.bd}),received:!!i.received,...(typeof i.bk==='string'&&i.bk?{bk:i.bk}:{}),...((i.carry==null?i.type==='extra'&&/^saldo que veio de/i.test(String(i.name||'')):i.carry)?{carry:true}:{})})),
     bills:A(d.bills).map((b,n)=>{const wk=normWk(b.wk),parts=wk&&k?wkCount(k,wk.dow):Math.max(1,Math.min(31,Math.round(+b.parts)||1)),pn=b.paidN!=null&&Number.isFinite(+b.paidN)?Math.round(+b.paidN):(b.paid?parts:0),paidN=Math.max(0,Math.min(parts,pn));
       return{id:String(b.id||'b'+n),name:String(b.name||'Conta'),amount:wk&&k?r2(wk.price*parts):+b.amount||0,...(wk?{wk}:{}),day:+b.day||null,bd:!!b.bd,outside:!!b.outside,track:b.track==null?!b.outside:!!b.track,parts,paidN,paid:paidN>=parts,man:Math.max(0,Math.min(paidN,Math.round(+b.man)||0)),card:b.card==null?/cart[aã]o|fatura/i.test(String(b.name||'')):!!b.card}}),
     reserves:A(d.reserves).map((r,n)=>({id:String(r.id||'r'+n),name:String(r.name||'Reserva').slice(0,60),amount:Math.max(0,r2(+r.amount||0)),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:''})).filter(r=>r.amount>0),
@@ -123,8 +123,8 @@ const prevKey=k=>keys().filter(x=>x<k).pop();
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return new Date(y,Math.floor(n/31)-1,n%31+1)}
 const HOL={};
 function holidays(y){if(HOL[y])return HOL[y];const gf=easter(y);gf.setDate(gf.getDate()-2);return HOL[y]=new Set(['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'].map(x=>y+'-'+x).concat(keyOf(gf)+'-'+pad(gf.getDate())))}
-function bizDay(k,n){const[y,m]=ym(k),H=holidays(y),dim=dimOf(k);let c=0;for(let d=1;d<=dim;d++){if(new Date(y,m-1,d).getDay()===0||H.has(k+'-'+pad(d)))continue;if(++c===n)return d}return dim}
-const effDay=(x,k)=>x.day?(x.bd?bizDay(k,x.day):x.day):null;
+function bizDay(k,n,mf){const[y,m]=ym(k),H=holidays(y),dim=dimOf(k);let c=0;for(let d=1;d<=dim;d++){const w=new Date(y,m-1,d).getDay();if(w===0||(mf&&w===6)||H.has(k+'-'+pad(d)))continue;if(++c===n)return d}return dim}
+const effDay=(x,k)=>x.day?(x.bd?bizDay(k,x.day,x.type==='salario'):x.day):null;
 const dayTxt=(x,k,pre)=>x.day?(x.bd?`${pre} ${effDay(x,k)} (${x.day}º dia útil)`:`${pre} ${x.day}`):'';
 function ensure(k,how='copy'){
   if(S.docs[k])return S.docs[k];
@@ -188,7 +188,8 @@ function renderHome(c){
   <div class="tile"><span>${c.phase==='past'?'Média por dia':'Por dia'}</span><b>${money(c.perDay)}</b><small>${c.phase==='now'?`até o dia ${c.dim}`:c.phase==='future'?'planejado':`em ${c.dim} dias`}</small></div>
   <div class="tile wk"><div class="wkh"><span>${wt.l}</span><b>${money(wt.g)} <small>de ${money(wt.o)}</small></b></div><div class="bar"><i class="${r>1?'bad':r>.9?'warn':''}" style="width:${(Math.min(r,1)*100).toFixed(1)}%"></i></div></div>`;
   const row=(l,v,o={})=>{const tag=o.tab?'button':'div';return`<${tag} class="row${o.t?' tot':''}"${o.tab?` data-tab="${o.tab}"`:''}><span class="l">${l}${o.sub?`<small>${o.sub}</small>`:''}</span><span class="v ${o.v||''}">${v}</span>${o.tab?CHEV:''}</${tag}>`};
-  $('#resumo').innerHTML=row('Entradas previstas',money(c.prev))
+  const salP=c.inc.find(i=>i.type==='salario'&&!i.received&&i.day);
+  $('#resumo').innerHTML=row('Entradas previstas',money(c.prev),salP?{sub:[TYPES.salario,dayTxt(salP,S.month,'dia')].join(' · ')}:{})
     +row('Já caiu na conta',money(c.rec),{tab:'renda',sub:`${c.incRec} de ${c.inc.length} ${c.inc.length===1?'fonte':'fontes'} de renda`,v:'pos'})
     +row('Contas fixas do seu bolso','− '+money(c.fix),{tab:'contas',sub:`${c.billPaid} de ${c.billN} contas pagas`})
     +(c.card>0||c.bills.some(b=>b.card)?row('Fatura do cartão','− '+money(c.card),{tab:'contas',sub:c.bills.filter(b=>b.card&&!b.outside).every(b=>b.paid)?'paga':'a pagar'}):'')
@@ -256,7 +257,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='89';
+const APPV='90';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
