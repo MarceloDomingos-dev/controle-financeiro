@@ -174,8 +174,8 @@ function renderHome(c){
   const st=status(c),C=2*Math.PI*92,hero=$('#hero');hero.dataset.k=st.k;
   const f=c.sobra>0?Math.min(Math.max(c.gasto/c.sobra,0),1):(c.prev>0?1:0),prg=$('#prg');
   prg.setAttribute('stroke-dasharray',`${(f*C).toFixed(1)} ${C.toFixed(1)}`);prg.style.opacity=f>.003?1:0;
-  const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;MKA=showMk?(c.day/c.dim*360-90)*Math.PI/180:null;
-  if(showMk){const a=(c.day/c.dim*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
+  const mk=$('#mk'),showMk=c.phase==='now'&&c.sobra>0;mk.style.display=showMk?'':'none';$('#mkL').hidden=!showMk;const mf=showMk?Math.min(c.exp/c.sobra,1):0;MKA=showMk?(mf*360-90)*Math.PI/180:null; // o ponto do ritmo usa o mesmo valor do texto (esperado até hoje ÷ sobra), inclusive reservas que vencem
+  if(showMk){const a=(mf*360-90)*Math.PI/180;mk.setAttribute('cx',(110+92*Math.cos(a)).toFixed(1));mk.setAttribute('cy',(110+92*Math.sin(a)).toFixed(1))}
   $('#hL').textContent=c.phase==='past'?(c.disp>=0?'Sobrou':'Faltou'):'Disponível';
   const v=money(c.phase==='past'?Math.abs(c.disp):c.avail),hv=$('#hV');hv.textContent=v;fitRing();
   $('#hS').textContent=c.phase==='future'?'para gastar no mês':`de ${money(c.prev)} do mês`;$('#hT').textContent=st.t;$('#hP').textContent=st.s;
@@ -256,7 +256,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='83';
+const APPV='84';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
