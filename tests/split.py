@@ -40,7 +40,7 @@ async def main():
         bank=lambda: pg.inner_text("#bank")
         print("ANTES banco:", (await bank()).replace('\n',' | ')[-60:])
         hero0=(await pg.inner_text("#hero")).replace('\n',' | ')[:70]; print("ANTES anel:",hero0)
-        await pg.click("#fab"); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.getElementById('fab').click()"); await pg.wait_for_timeout(300)
         await pg.fill("#sheet [name=amount]","575,73"); await pg.fill("#f-desc","Churrasco")
         await pg.click("label.cat:has(input[value=alim])")
         await pg.click("label[for=f-split]") if await pg.is_visible("label[for=f-split]") else None

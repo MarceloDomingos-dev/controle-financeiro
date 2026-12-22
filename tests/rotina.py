@@ -75,9 +75,14 @@ async def main():
         assert '0 de 10' in tiles and '0 dias' in tiles and 'Academia' in await pg.inner_text('#roList .now')
         bx=await pg.evaluate("""[...document.querySelectorAll('.tabs button')].map(e=>{const r=e.getBoundingClientRect(),t=document.createRange();t.selectNodeContents(e);const q=t.getBoundingClientRect();return [e.textContent.trim()||'+',Math.round(r.left),Math.round(r.right),Math.round(q.left),Math.round(q.right)]})""")
         print("ABAS:",bx)
-        cs=[(x[1]+x[2])/2 for x in bx]; ps=[b-a for a,b in zip(cs,cs[1:])]; assert max(ps)-min(ps)<=2, ("os 6 botões da barra ficam igualmente espaçados", ps)
+        cs=[(x[1]+x[2])/2 for x in bx]; ps=[b-a for a,b in zip(cs,cs[1:])]; assert max(ps)-min(ps)<=2, ("os 5 botões da barra ficam igualmente espaçados", ps)
         for n,l,rr,ql,qr in bx:
             if n!='+': assert ql>=l-0.5 and qr<=rr+0.5, ("texto da aba estoura",n)
+        assert len(bx)==5 and not any(x[0]=='+' for x in bx), "sem botão + na barra"
+        assert not await pg.is_visible('#fab'), "o + só aparece na aba Gastos"
+        await pg.click(".tabs [data-tab=gastos]"); await pg.wait_for_timeout(300)
+        assert await pg.is_visible('#fab'), "o + aparece na aba Gastos"
+        await pg.click('#fab'); await pg.wait_for_timeout(400); assert await pg.is_visible('input[name=amount]'), "abre o novo gasto"
         await pg.screenshot(path="rotina3.png"); assert not errs3, errs3
         await b.close()
 asyncio.run(main()); srv.shutdown()

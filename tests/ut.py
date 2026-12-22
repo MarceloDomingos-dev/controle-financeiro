@@ -27,7 +27,7 @@ async def main():
         print("bills:", (await pg.inner_text("#clist")).replace('\n',' | ')[:250])
         print("incomes:", (await pg.inner_text("#rlist")).replace('\n',' | ')[:250])
         # novo gasto digitado em português
-        await pg.click("#fab"); await pg.fill("input[name=amount]","18"); await pg.fill("#f-desc","Pastel na feira"); await pg.click("label.cat:has(input[value=alim])"); await pg.click("button[type=submit]")
+        await pg.evaluate("document.getElementById('fab').click()"); await pg.fill("input[name=amount]","18"); await pg.fill("#f-desc","Pastel na feira"); await pg.click("label.cat:has(input[value=alim])"); await pg.click("button[type=submit]")
         await pg.wait_for_timeout(1800); await pg.click(".tabs [data-tab=gastos]"); await pg.wait_for_timeout(300)
         print("gastos:", (await pg.inner_text("#glist")).replace('\n',' | ')[:200])
         st=await pg.evaluate("firebase.__store"); print("saved desc:", [e['desc'] for e in st['users/u1/fin/2026-12']['expenses'] if e['amount']==18])
