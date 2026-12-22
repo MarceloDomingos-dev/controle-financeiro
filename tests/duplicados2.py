@@ -2,17 +2,21 @@ import asyncio
 exec(open('of2.py').read().replace('8766','8797').split("async def main():")[0])
 import json as J, datetime
 # Gasto digitado à mão é ligado ao lançamento do banco (id, hora e nome original), sem criar gasto novo. Dados fictícios.
-D0={"v":1,"investPct":0,"incomes":[{"id":"i1","name":"Pix da Maria","type":"extra","amount":30,"day":17,"received":True}],"bills":[],
+D0={"v":1,"investPct":0,"incomes":[{"id":"i1","name":"Pix da Maria","type":"extra","amount":30,"day":17,"received":True},
+ {"id":"i2","name":"Almoço teste","type":"extra","amount":12.5,"day":17,"received":True,"bk":"pcsv02"}],"bills":[],
  "expenses":[{"id":"m1","amount":25.9,"cat":"transp","date":"2026-12-17","desc":"Uber a caminho","t":1},
              {"id":"m2","amount":30,"cat":"outros","date":"2026-12-17","desc":"Padaria","t":1},
              {"id":"m3","amount":30,"cat":"transp","date":"2026-12-16","desc":"Uber volta","t":1},
-             {"id":"m4","amount":5,"cat":"outros","date":"2026-12-17","desc":"Pix Paulo","t":1}],"seen":["px0"]}
+             {"id":"m4","amount":5,"cat":"outros","date":"2026-12-17","desc":"Pix Paulo","t":1},
+             {"id":"m5","amount":7.77,"cat":"outros","date":"2026-12-17","desc":"Bala teste","t":1,"bk":"pcsv01"}],"seen":["px0","pcsv01","pcsv02","f:2026-12-17|777|o|pix","f:2026-12-17|1250|i|pix"]}
 R0={"v":1,"list":[]}
 TXB={"item":{"status":"UPDATED","lastUpdatedAt":"2026-12-17T22:37:58.746Z"},"accounts":[{"name":"BANCO INTER","subtype":"CHECKING_ACCOUNT","balance":900}],"cards":[],"investments":[],
  "transactions":[{"h":"px0","date":"2026-12-03","time":"10:00","v":-40,"hist":"Debito","name":"Loja Antiga"},
   {"h":"pb-u1","date":"2026-12-17","time":"18:33","v":-25.9,"hist":"Debito","name":"Uber *Trip"},
   {"h":"pb-u2","date":"2026-12-17","time":"09:10","v":-30,"hist":"Debito","name":"Uber *Trip"},
   {"h":"pb-s","date":"2026-12-18","time":"12:40","v":30,"hist":"Pix recebido","name":"Maria Teste"},
+  {"h":"pb-c1","date":"2026-12-17","time":"08:05","v":-7.77,"hist":"Pix enviado","name":"Carlos Teste"},
+  {"h":"pb-c2","date":"2026-12-17","time":"08:06","v":12.5,"hist":"Pix recebido","name":"Ana Teste"},
   {"h":"pb-d","date":"2026-12-17","time":"11:29","v":-5,"hist":"Pix enviado","name":"Paulo Teste"}]}
 async def main():
     async with async_playwright() as p:
@@ -32,11 +36,12 @@ async def main():
         d=(await pg.evaluate("firebase.__store"))['users/u1/fin/2026-12']
         E={e['id']:e for e in d['expenses']}
         print({k:(v.get('desc'),v.get('bk'),v.get('bn'),v.get('time')) for k,v in E.items()}, len(d['expenses']))
-        assert len(d['expenses'])==4, "não pode criar gasto novo"
+        assert len(d['expenses'])==5, "não pode criar gasto novo"
         assert E['m1']['bk']=='pb-u1' and E['m1']['time']=='18:33' and E['m1']['desc']=='Uber a caminho' and E['m1']['bn']=='Uber *Trip'
         assert E['m3']['bk']=='pb-u2' and E['m3']['time']=='09:10', "o de 30 liga ao Uber (nome parecido), não à Padaria"
         assert 'bk' not in E['m2'], "Padaria fica sem ligação"
+        assert E['m5']['bk']=='pb-c1' and E['m5']['time']=='08:05' and E['m5']['desc']=='Bala teste', 'CSV vira id do Pluggy'
         assert E['m4']['bk']=='pb-d' and E['m4']['time']=='11:29'
-        assert len(d['incomes'])==1 and d['incomes'][0]['bk']=='pb-s' and d['incomes'][0]['name']=='Pix da Maria'
+        assert len(d['incomes'])==2 and {i['name']:i['bk'] for i in d['incomes']}=={'Pix da Maria':'pb-s','Almoço teste':'pb-c2'}
         print("OK; ERRS",errs); await b.close()
 asyncio.run(main()); srv.shutdown()
