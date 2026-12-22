@@ -75,7 +75,7 @@ async def main():
         assert '0 de 10' in tiles and '0 dias' in tiles and 'Academia' in await pg.inner_text('#roList .now')
         bx=await pg.evaluate("""[...document.querySelectorAll('.tabs button')].map(e=>{const r=e.getBoundingClientRect(),t=document.createRange();t.selectNodeContents(e);const q=t.getBoundingClientRect();return [e.textContent.trim()||'+',Math.round(r.left),Math.round(r.right),Math.round(q.left),Math.round(q.right)]})""")
         print("ABAS:",bx)
-        fab=[x for x in bx if x[0]=='+'][0]; assert abs((fab[1]+fab[2])/2-375/2)<1.5, "o + continua no centro"
+        cs=[(x[1]+x[2])/2 for x in bx]; ps=[b-a for a,b in zip(cs,cs[1:])]; assert max(ps)-min(ps)<=2, ("os 6 botões da barra ficam igualmente espaçados", ps)
         for n,l,rr,ql,qr in bx:
             if n!='+': assert ql>=l-0.5 and qr<=rr+0.5, ("texto da aba estoura",n)
         await pg.screenshot(path="rotina3.png"); assert not errs3, errs3

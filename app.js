@@ -39,7 +39,7 @@ const PLUS='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12"
 const LIST={expense:'expenses',income:'incomes',bill:'bills'};
 
 const S={docs:{},month:keyOf(new Date()),tab:'home',q:'',cat:'',loaded:false,store:'',ro:false};
-try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes'].includes(t))S.tab=t}catch(e){}
+try{let t=localStorage.getItem('fin:tab');if(t==='renda'||t==='contas')t='mes';if(['home','gastos','graf','mes','rotina'].includes(t))S.tab=t}catch(e){}
 let DB=null,loadT=0,CUR=null;
 
 function norm(d,k){
