@@ -89,7 +89,7 @@ function calc(k){
   const day=phase==='now'?new Date().getDate():phase==='past'?dim:0;
   const left=phase==='now'?dim-day+1:phase==='future'?dim:0;
   const lim=sobra-res,free=Math.max(lim,0),resDue=d.reserves.reduce((t,r)=>t+(r.date&&r.date.slice(0,7)===k&&+r.date.slice(8)<=day?r.amount:0),0),exp=free*day/dim+resDue,plannedWeek=free/dim*7;
-  const perWeek=phase==='now'?Math.max(avail,0)/left*7:phase==='future'?plannedWeek:gasto/dim*7;
+  const perWeek=phase==='now'?Math.max(avail,0)/left*Math.min(7,left):phase==='future'?plannedWeek:gasto/dim*7;
   const perDay=phase==='now'?Math.max(avail,0)/left:phase==='future'?free/dim:gasto/dim;
   return{k,d,inc,bills,ex,prev,rec,sal,fix,card,fora,ip,inv,sobra,gasto,owed,res,lim,avail,disp,dim,phase,day,left,exp,plannedWeek,perWeek,perDay,
     incRec:inc.filter(i=>i.received).length,billPaid:bills.filter(b=>b.track&&b.paid).length,billN:bills.filter(b=>b.track).length};
@@ -257,7 +257,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='90';
+const APPV='91';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
