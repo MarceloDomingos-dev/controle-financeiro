@@ -257,7 +257,7 @@ function renderRenda(c){
 
 function renderAcct(){const a=$('#acct');if(!a)return;a.hidden=!S.user;if(!S.user)return;
   a.innerHTML=`<div class="group"><div class="arow"><span>Conta</span><span class="em">${esc(S.user.email||'')}</span></div><div class="arow langr"><label for="langSel">Idioma</label><select id="langSel">${[['auto','Automático'],['pt','Português'],['en','English'],['es','Español']].map(([v,n])=>`<option value="${v}"${(window.FIN_LANGPREF||'auto')===v?' selected':''}>${n}</option>`).join('')}</select></div><button type="button" class="arow out" data-signout>Sair</button></div><small class="vl">Idioma do aparelho: ${esc(window.FIN_DEVLANG||'')}</small><small class="vl">Versão do app: ${APPV} · status: ${esc($('#sync').title||'')}</small>`}
-const APPV='94';
+const APPV='95';
 function renderContas(c){renderAcct();
   $('#cSum').textContent=c.billN?`${c.billPaid} de ${c.billN} pagas`:'';
   const toPay=c.bills.filter(b=>b.track).reduce((s,b)=>s+b.amount*(1-b.paidN/b.parts),0);
@@ -743,8 +743,6 @@ function bankState(){
   if(st==='OUTDATED')return{k:'warn',t:'O banco não respondeu na última busca',d:'O Pluggy tenta de novo sozinho. O saldo pode estar desatualizado.'};
   if(days!=null&&days<=30)return{k:'warn',t:days<=0?'A autorização vence hoje':`A autorização vence em ${days} ${days===1?'dia':'dias'}`,d:'Renove no painel da Pluggy (Aplicações → Demo → Conectar conta → MeuPluggy) para não parar de puxar o extrato.'};
   if(it.executionStatus==='PARTIAL_SUCCESS')return{k:'warn',t:'O banco devolveu só parte dos dados',d:'Na última busca o Pluggy não conseguiu ler tudo do banco. O saldo e os gastos mais recentes podem faltar até a próxima busca.'};
-  const last=(BANK?.txs||[]).reduce((m,t)=>t.date>m?t.date:m,''),gap=last?Math.floor((Date.now()-Date.parse(last+'T12:00:00'))/864e5):0; // Pluggy diz "atualizado" mesmo sem trazer lançamentos novos: se o último lançamento tem 3 dias ou mais, avisa de leve
-  if(last&&gap>=3&&it.lastUpdatedAt&&Date.now()-Date.parse(it.lastUpdatedAt)<2*864e5)return{k:'warn',t:'Sem lançamentos novos do banco há '+gap+' dias',d:'O último lançamento que o Pluggy trouxe é de '+shortDate(last)+'; se você gastou depois disso, ele ainda não trouxe. Confira no app do banco ou importe o extrato em CSV.'};
   if(st==='UPDATING')return{k:'ok',t:'Atualizando no banco agora',d:''};
   return{k:'ok',t:'Conectado',d:''};
 }
